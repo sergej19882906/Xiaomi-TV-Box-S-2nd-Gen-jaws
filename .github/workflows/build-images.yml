@@ -161,7 +161,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || format('ci-{0}', github.run_number) }}
         run: |
           set -e
-          sha256sum dist/*/*.img.gz | sed 's|.*/||' > sha256sums.txt
+          sha256sum dist/*/*.img.gz | sed -E 's|  [^ ]*/|  |' > sha256sums.txt
           cat sha256sums.txt
           if git diff --quiet -- sha256sums.txt; then
             echo "sha256sums.txt не изменился"
