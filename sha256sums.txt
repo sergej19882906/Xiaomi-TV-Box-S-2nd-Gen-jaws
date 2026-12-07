@@ -1,2 +1,2 @@
-38a12e23c61f541dd59997fe23d6270cadf556c6a08943488e3376b3656fe76c  Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz
-b28e003b9614c64ad5577e07532f6356080baabd411935648dc12b4270792ca4  Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz
+e5f377844d67159b6373445b163d19aaec3a7765b5941bac68abad553c428940  Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz
+1d263dbd0aa87be14b5aef5abff621beecb4835e8205cfba50143ab400cc1597  Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz
