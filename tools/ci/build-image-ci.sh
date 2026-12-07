@@ -186,7 +186,7 @@ mcopy -o -i "$MTI" "$REPO_ROOT/boot/boot.config"         ::/uEnv.txt
 mcopy -o -i "$MTI" "$REPO_ROOT/boot/boot.config"         ::/boot.config
 mcopy -o -i "$MTI" "$REPO_ROOT/boot/box-miboxs2.config"  ::/box-config/box-miboxs2.config
 mdir -i "$MTI" ::/ | sed 's/^/   FAT: /'
-for f in zImage uInitrd uEnv.txt boot.config box-config/box-miboxs2.config \n         dtb/amlogic/meson-sc2-mibox-s2.dtb "vmlinuz-$KVER" "uInitrd-$KVER"; do
+for f in zImage uInitrd uEnv.txt boot.config box-config/box-miboxs2.config dtb/amlogic/meson-sc2-mibox-s2.dtb "vmlinuz-$KVER" "uInitrd-$KVER"; do
     mdir -i "$MTI" "::$f" >/dev/null 2>&1 || die "в boot-разделе нет $f"
 done
 info "boot-раздел: обязательные файлы на месте"
