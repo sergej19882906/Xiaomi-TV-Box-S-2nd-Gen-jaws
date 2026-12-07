@@ -170,6 +170,9 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add sha256sums.txt
             git commit -m "Update sha256sums.txt for release $RELEASE_TAG"
+            # ветка main могла уехать вперёд, пока собирались образы: подтягиваем и перебазируем
+            git fetch origin main
+            git rebase origin/main
             git push origin HEAD:main
             echo "sha256sums.txt обновлён"
           fi
