@@ -1,2 +1,144 @@
-# Xiaomi-TV-Box-S-2nd-Gen-jaws
-Кастомный Armbian для Xiaomi Mi TV Box S 2nd Gen (MiTV-AFKR0 / MDZ-28-AA, S905X4): сборки LXQt+Kodi и server, бинарный патч DTB, ядро ophub 6.18.67-s905x4
+# Xiaomi TV Box S (2nd Gen) «jaws» — Armbian
+
+Кастомная сборка Armbian для **Xiaomi Mi TV Box S 2nd Gen** (MiTV-AFKR0, MDZ-28-AA,
+внутреннее имя `jaws`) на SoC **Amlogic S905X4 (SC2)**, 2 ГБ RAM, 8 ГБ eMMC,
+без Ethernet, Wi-Fi Broadcom BCM4335.
+
+Две готовые сборки: **headless-сервер** и **с графическим десктопом LXQt + Kodi**.
+Обе собраны из официальных пакетов `ophub/kernel` (ядро `6.18.67-s905x4-ophub`) и
+официального DTB `meson-sc2-s905x4-ah212`, исправленного под эту коробку.
+
+> Проект не связан с Xiaomi; все прошивки и пакеты — из открытых репозиториев
+> Armbian/ophub.
+
+---
+
+## Сборки
+
+| Сборка | Файл | Размер | sha256 |
+|---|---|---|---|
+| LXQt-десктоп + Kodi | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | 1 336 384 820 Б | `f679eb92001b1e54dc70b2bd2f6668017f4dd9b27801b5845a93584124344fca` |
+| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` | 913 289 957 Б | `af18dbaed8a6eae34dcaee8f5e91029dd315cecff36b0b0b66460113fced8ee1` |
+
+Образы **не хранятся в git** (лимит GitHub — 100 МБ на файл), они публикуются
+в релизе этого репозитория:
+
+```bash
+# публикация (нужен gh CLI и права на репозиторий)
+./publish-release.sh
+
+# скачать и проверить
+sha256sum -c sha256sums.txt
+```
+
+Полные инструкции — в `docs/`:
+
+* [docs/Mi-Box-S-2nd-Gen-Armbian-LXQt.md](docs/Mi-Box-S-2nd-Gen-Armbian-LXQt.md) — сборка с LXQt и Kodi
+* [docs/Mi-Box-S-2nd-Gen-Armbian-server.md](docs/Mi-Box-S-2nd-Gen-Armbian-server.md) — серверная сборка
+
+---
+
+## Поддержка железа
+
+| Узел | Состояние |
+|---|---|
+| HDMI 2.1 | **работает** — `amlogic,meson-s4-dw-hdmi`, режим 1920x1080@60 зафиксирован в `uEnv.txt` |
+| Звук HDMI | **работает** — `amlogic,s4-tohdmitx`; есть аналоговый выход (`s4-toacodec`) и SPDIF/TDM |
+| USB | оба контроллера включены (`dwc2` + `dwc3`, USB2/USB3 PHY) |
+| eMMC / SD / SDIO | все три контроллера `okay` |
+| Wi-Fi | Broadcom BCM4335A0 по SDIO; firmware `BCM4335A0.hcd` + `brcmfmac4329-sdio.bin` в комплекте; драйвер цепляется по SDIO-ID |
+| ИК-пульт | **работает** — `amlogic,meson-s4-ir` + NEC-декодер + таблица `rc-beelink-gs1` |
+| Bluetooth-пульт | bluez 5.82, `btsdio` подхватывает BT-функцию BCM4335 по SDIO |
+| GPU (3D) | Mali-G31 MP2 через **Panfrost** (OpenGL ES 3.1). Vulkan у Panfrost нет |
+| Аппаратный декодер | `meson-vdec` (V4L2 stateless M2M, H.264/HEVC/VP9) — умеет ffmpeg; Kodi — нет |
+| Ethernet | разъёма на коробке нет (только USB-адаптер или Wi-Fi) |
+| Аналоговый видео | отключён в DTB |
+| Кнопка/индикатор | кнопки питания нет, `gpio-leds` в DTB нет |
+
+---
+
+## Что изменено в DTB
+
+Базой взят **официальный** `meson-sc2-s905x4-ah212.dtb` из пакета
+`linux-dtb-meson64_6.18.67-1-s905x4-ophub_arm64.deb` — он совместим с ядром
+6.18.67 (S4-HDMI, S4-VPU, S4-IR). Правки внесены **бинарно**
+(`tools/patch_dtb.py`), всё остальное осталось байт-в-байт:
+
+| Узел | Было | Стало | Зачем |
+|---|---|---|---|
+| `/` → `model` | Amlogic Meson SC2 S905X4 AH212 Reference Board | Xiaomi Mi TV Box S 2nd Gen (MDZ-28-AA) | идентификация |
+| `/` → `compatible` | amlogic,ah212 + amlogic,sc2 | + **xiaomi,mitv-afkr0** | идентификация |
+| `/soc/gpu@fe400000` | amlogic,meson-s4-mali | **amlogic,meson-g12a-mali + arm,mali-bifrost** | драйвера `meson-s4-mali` в ядре нет — с этой строкой GPU работает через Panfrost |
+| `/soc/bus@fe000000/video-decoder@320000` | amlogic,sc2-vdec | **amlogic,sm1-vdec** | ядро знает только `amlogic,sm1-vdec` — с этой строкой цепляется `meson-vdec.ko` (HW-декодер) |
+
+Проверка: 1347 свойств в обоих DTB, изменены ровно 4, ничего не потеряно и не
+добавлено.
+
+> Не пользуйтесь раундтрипом через `dtc` (`dtc -I dtb -O dts` → правка →
+> `dtc -I dts -O dtb`): он портит строковые свойства, в частности превращает
+> `audio-routing` (NUL + "10") в 0x08. `tools/patch_dtb.py` правит байты
+> напрямую.
+
+Точные байты собранного DTB — в `dtb/meson-sc2-mibox-s2.dtb.b64`
+(восстановить: `base64 -d dtb/meson-sc2-mibox-s2.dtb.b64 > meson-sc2-mibox-s2.dtb`).
+
+---
+
+## Пересборка
+
+```bash
+# 1. DTB из официального пакета ophub
+python3 tools/patch_dtb.py meson-sc2-s905x4-ah212.dtb meson-sc2-mibox-s2.dtb \
+    '/:model:Xiaomi Mi TV Box S 2nd Gen (MDZ-28-AA)' \
+    '/:compatible:amlogic,ah212\0amlogic,sc2\0xiaomi,mitv-afkr0' \
+    '/soc/gpu@fe400000:compatible:amlogic,meson-g12a-mali\0arm,mali-bifrost' \
+    '/soc/bus@fe000000/video-decoder@320000:compatible:amlogic,sm1-vdec'
+
+# 2. десктоп (только для LXQt-сборки)
+sudo ./tools/desktop-setup.sh /path/to/rootfs
+
+# 3. образ
+sudo ROOT_SIZE_BLOCKS=1048576 ./tools/build-image.sh /path/to/rootfs boot.part head.bin out.img.gz
+```
+
+Подробности — в `tools/RECIPE-README.txt`.
+
+---
+
+## Что проверено, а что нет
+
+Проверено статическим разбором собранных образов: таблица разделов MBR и
+сигнатура диска, содержимое FAT-раздела (новое ядро, `uInitrd`, `config`,
+`System.map`, кастомный DTB), `uEnv.txt`/`boot.config`/`box-config`,
+`/etc/ophub-release`, таблица моделей, состав пакетов dpkg, `modules.dep`,
+свойства DTB (сверка всех 1347), целостность ext4 (`e2fsck`).
+
+**Требует реального устройства:** загрузка ядра и картинка на HDMI, звук по HDMI,
+подъём Wi-Fi с конкретным Broadcom-чипом, ИК- и Bluetooth-пульт, стабильность
+Panfrost, установка на eMMC через `armbian-install`.
+
+---
+
+## Ограничения
+
+| Что | Состояние |
+|---|---|
+| Widevine / Netflix 4K | **нет** — нужен Android TV с лицензией Google |
+| Аппаратное декодирование | есть на уровне ядра (meson-vdec), но Kodi его не умеет |
+| RAM | 2 ГБ — LXQt+Kodi впритык, медиа-сервер без графики комфортнее |
+| Ethernet | нет |
+
+---
+
+## Состав репозитория
+
+| Путь | Что это |
+|---|---|
+| `docs/` | полные гайды по обеим сборкам |
+| `tools/patch_dtb.py` | бинарный патчер DTB |
+| `tools/build-image.sh` | сборка ext4 + образа + упаковка |
+| `tools/desktop-setup.sh` | настройка LXQt/LightDM/Kodi/ИК/BT в rootfs |
+| `tools/dtb_dump.py` | разбор DTB без внешних зависимостей |
+| `boot/` | `boot.config`, `box-miboxs2.config`, `model_database.conf` (ophub) |
+| `dtb/` | собранный DTB в base64 |
+| `publish-release.sh` | публикация образов в GitHub Release |
