@@ -114,6 +114,10 @@ jobs:
     if: ${{ (inputs.publish == true) || (github.event_name == 'schedule') || (github.event_name == 'push') }}
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -151,3 +155,20 @@ jobs:
             gh release create "$RELEASE_TAG" "${FILES[@]}" --repo "$REPO" --title "Armbian for Mi Box S 2 (jaws) — build ${{ github.run_number }}" --notes "$NOTES"
           fi
           echo "https://github.com/${{ github.repository }}/releases/tag/$RELEASE_TAG"
+
+      - name: Обновить sha256sums.txt в репозитории
+        run: |
+          set -e
+          cd dist
+          sha256sum ./*/*.img.gz | sed 's|.*/||' > sha256sums.txt
+          cd ..
+          if git diff --quiet -- sha256sums.txt; then
+            echo "sha256sums.txt не изменился"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add sha256sums.txt
+            git commit -m "Update sha256sums.txt for release $RELEASE_TAG"
+            git push
+            echo "sha256sums.txt обновлён"
+          fi
