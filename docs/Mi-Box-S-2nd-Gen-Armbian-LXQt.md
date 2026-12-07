@@ -389,10 +389,9 @@ sudo ir-keytable -c /dev/rc0         # нажимайте кнопки, смот
 
 | Файл | Что это |
 |---|---|
-| `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | готовый образ (разделённые разделы, FAT + ext4), 1 336 384 820 Б |
-| | sha256: `f679eb92001b1e54dc70b2bd2f6668017f4dd9b27801b5845a93584124344fca` |
+| `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | готовый образ (разделённые разделы, FAT + ext4). Собирается автоматически в GitHub Actions; актуальный размер и sha256 — в `sha256sums.txt` в корне репозитория и на странице релизов |
 | `meson-sc2-mibox-s2.dtb` | кастомный DTB (тот же, что в образе) |
-| `recipe.zip` | скрипты пересборки: `patch_dtb.py` (бинарный патчер DTB), `desktop-setup.sh` (настройка десктопа в rootfs), `build-image.sh` (сборка образа), `model_database.conf`, `boot.config`, `box-miboxs2.config`, итоговый DTB. В репозитории то же самое разложено по папкам `tools/` и `boot/` |
+| `recipe.zip` | скрипты пересборки: `patch_dtb.py` (бинарный патчер DTB), `hardware-setup.sh` (ИК/Bluetooth), `desktop-setup.sh` (настройка десктопа в rootfs), `build-image.sh` (сборка образа), `model_database.conf`, `boot.config`, `box-miboxs2.config`, итоговый DTB. В репозитории то же самое разложено по папкам `tools/` и `boot/`; полная сборка запускается в `.github/workflows/build-images.yml` |
 | `Mi-Box-S-2nd-Gen-Armbian-server.md` | гайд по серверной сборке (тот же DTB и ядро, без графики) |
 | `Mi-Box-S-2nd-Gen-Armbian-LXQt.md` | этот гайд |
 

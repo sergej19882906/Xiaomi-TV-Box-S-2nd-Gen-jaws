@@ -366,23 +366,33 @@ fastboot reboot
 
 ---
 
-## 11. Пересборка образа своими руками
+## 11. Пересборка образа (всё в репозитории)
 
-Рецепт (в этом репозитории — папки `tools/` и `boot/`, архивом — `recipe.zip`):
+Сборка автоматизирована: репозиторий содержит всё, что определяет образ, а
+GitHub Actions собирает оба варианта по кнопке «Run workflow» (а также по push
+в `main` и по расписанию — понедельник 04:23 UTC).
 
-* `patch_dtb.py` — бинарный патчер DTB (правит только 4 свойства, остальное
-  байт-в-байт; обычный раундтрип через `dtc` портит `audio-routing`);
-* `build-image.sh` — сборка ext4 (тот же UUID и метка) + образа + упаковка;
-* `desktop-setup.sh` — настройка LXQt/LightDM (для графической сборки);
-* `model_database.conf`, `boot.config`, `box-miboxs2.config` — метаданные.
+| Файл/папка | Роль |
+|---|---|
+| `.github/workflows/build-images.yml` | workflow: сборка обеих сборок + публикация в Release + обновление `sha256sums.txt` |
+| `tools/ci/build-image-ci.sh` | основной сценарий: базовый образ → rootfs → образ диска |
+| `tools/ci/base-image.txt` | закреплённый базовый образ (URL + sha256) |
+| `tools/ci/desktop-packages.txt` | манифест десктопных пакетов (499 шт., URL + sha256) |
+| `tools/ci/hardware-packages.txt` | манифест пакетов ИК/BT для серверной сборки (URL + sha256) |
+| `tools/ci/mbr.py` | таблица разделов MBR (размер rootfs задаёт скрипт) |
+| `tools/hardware-setup.sh` | общие настройки железа: модули ИК, Bluetooth, helper ИК-кодов |
+| `tools/desktop-setup.sh` | настройки графической сборки: LXQt, LightDM-автологин, Kodi |
+| `tools/patch_dtb.py` | бинарный патчер DTB (правит ровно 4 свойства, остальное байт-в-байт) |
+| `dtb/meson-sc2-mibox-s2.dtb.b64` | кастомный DTB в base64 (тот же, что в образе) |
+| `kernel/` | ядро 6.18.67-s905x4-ophub: `vmlinuz`, `uInitrd`, `initrd.img`, `System.map`, `config`, модули |
+| `boot/` | `boot.config`, `box-miboxs2.config`, `uEnv.txt`, строка модели в `model_database.conf` |
 
-Порядок: взять официальный `meson-sc2-s905x4-ah212.dtb` из
-`linux-dtb-meson64_6.18.67-1-s905x4-ophub`, пропатчить, положить в
-`/boot/dtb/amlogic/`, заменить ядро на `linux-image_6.18.67-1-s905x4-ophub`
-(модули + `vmlinuz` + `uInitrd` + `config` + `System.map`), обновить
-`zImage`/`uInitrd` в FAT-разделе, поправить `boot.config` (`release=`) и
-`/etc/ophub-release` (`KERNEL_VERSION`, `KERNEL_SIGNATURE`), пересобрать
-`modules.dep` (`depmod -b <rootfs> 6.18.67-s905x4-ophub`) и собрать образ.
+Локально (нужен root и `qemu-user-static` для arm64):
+
+```bash
+VARIANT=server WORKDIR=/tmp/mibox-build bash tools/ci/build-image-ci.sh
+VARIANT=lxqt   WORKDIR=/tmp/mibox-build bash tools/ci/build-image-ci.sh
+```
 
 ---
 
@@ -429,18 +439,14 @@ fastboot reboot
 
 ## 14. Контрольная сумма
 
-Файл образа: `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` (913 289 957 байт)
+Файл образа: `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz`
+
+Сумма не зашита в текст гайда: после каждой сборки workflow сам обновляет файл
+`sha256sums.txt` в корне репозитория (коммит от `github-actions[bot]`), а сами
+образы лежат в релизах, где sha256 указан у каждого ассета.
 
 ```
-sha256sum Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz
+sha256sum -c sha256sums.txt
 ```
 
-```
-af18dbaed8a6eae34dcaee8f5e91029dd315cecff36b0b0b66460113fced8ee1  Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz
-```
-
-Проверьте сумму **до** записи на карту:
-
-```
-echo "af18dbaed8a6eae34dcaee8f5e91029dd315cecff36b0b0b66460113fced8ee1  Armbian_....img.gz" | sha256sum -c -
-```
+Релизы с образами: https://github.com/sergej19882906/Xiaomi-TV-Box-S-2nd-Gen-jaws/releases
