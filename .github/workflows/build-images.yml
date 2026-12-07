@@ -68,18 +68,21 @@ jobs:
       - name: Выбор рабочего каталога
         run: |
           set -e
-          free_gb() { df -BG --output=avail "$1" | tail -1 | tr -dc '0-9'; }
+          best=""; best_free=0
           for d in /mnt "$RUNNER_TEMP" /tmp; do
             [ -d "$d" ] || continue
-            if [ "$(free_gb "$d")" -ge 20 ]; then
-              echo "WORKDIR=$d/mibox-build" >> "$GITHUB_ENV"
-              echo "OUT_DIR=$d/mibox-build/out" >> "$GITHUB_ENV"
-              break
-            fi
+            free_kb=$(df -Pk "$d" | awk 'NR==2 {print $4}')
+            [ -n "$free_kb" ] || continue
+            echo "$d: $((free_kb / 1024 / 1024)) ГБ свободно"
+            if [ "$free_kb" -gt "$best_free" ]; then best_free=$free_kb; best="$d"; fi
           done
-          [ -n "${WORKDIR:-}" ] || { echo "нет каталога с 20 ГБ свободного места"; exit 1; }
-          echo "WORKDIR=$WORKDIR"
-          df -h / /mnt 2>/dev/null | head -5
+          [ -n "$best" ] || { echo "нет подходящего каталога"; exit 1; }
+          need_gb=12
+          [ "$((best_free / 1024 / 1024))" -ge "$need_gb" ] || {
+            echo "мало места: нужно $need_gb ГБ, есть $((best_free / 1024 / 1024)) ГБ"; exit 1; }
+          echo "WORKDIR=$best/mibox-build" >> "$GITHUB_ENV"
+          echo "OUT_DIR=$best/mibox-build/out" >> "$GITHUB_ENV"
+          echo "рабочий каталог: $best/mibox-build"
 
       - name: Сборка образа
         run: |

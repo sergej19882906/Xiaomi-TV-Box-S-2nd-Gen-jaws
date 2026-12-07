@@ -146,11 +146,11 @@ mdel -i "$MTI" "::/vmlinuz-*" "::/uInitrd-*" "::/initrd.img-*" "::/config-*" "::
 # новое ядро
 mcopy -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      ::/zImage
 mcopy -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      ::/uInitrd
-mcopy -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      ":/vmlinuz-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      ":/uInitrd-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/initrd.img-$KVER"   ":/initrd.img-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/config-$KVER"       ":/config-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/System.map-$KVER"   ":/System.map-$KVER"
+mcopy -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      "::/vmlinuz-$KVER"
+mcopy -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      "::/uInitrd-$KVER"
+mcopy -i "$MTI" "$WORKDIR/kboot/initrd.img-$KVER"   "::/initrd.img-$KVER"
+mcopy -i "$MTI" "$WORKDIR/kboot/config-$KVER"       "::/config-$KVER"
+mcopy -i "$MTI" "$WORKDIR/kboot/System.map-$KVER"   "::/System.map-$KVER"
 # DTB и описание коробки
 mcopy -i "$MTI" "$DTB_SRC" ::/dtb/amlogic/meson-sc2-mibox-s2.dtb
 mcopy -i "$MTI" "$REPO_ROOT/boot/uEnv.txt"            ::/uEnv.txt 2>/dev/null || \
