@@ -29,8 +29,13 @@ on:
     branches:
       - main
     paths:
-      - "tools/**"
-      - "kernel/**"
+      - "tools/ci/**"
+      - "kernel/vmlinuz-*"
+      - "kernel/uInitrd-*"
+      - "kernel/initrd.img-*"
+      - "kernel/System.map-*"
+      - "kernel/config-*"
+      - "kernel/modules-*.tar.gz"
       - "dtb/**"
       - "boot/**"
       - ".github/workflows/build-images.yml"
@@ -116,6 +121,7 @@ jobs:
       - name: Создать или обновить Release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || format('ci-{0}', github.run_number) }}
         run: |
           set -e
@@ -138,10 +144,10 @@ jobs:
           Инструкции: docs/Mi-Box-S-2nd-Gen-Armbian-LXQt.md и docs/Mi-Box-S-2nd-Gen-Armbian-server.md
           EOF
           )
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${FILES[@]}" --clobber
-            gh release edit "$RELEASE_TAG" --notes "$NOTES"
+          if gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${FILES[@]}" --repo "$REPO" --clobber
+            gh release edit "$RELEASE_TAG" --repo "$REPO" --notes "$NOTES"
           else
-            gh release create "$RELEASE_TAG" "${FILES[@]}" --title "Armbian for Mi Box S 2 (jaws) — build ${{ github.run_number }}" --notes "$NOTES"
+            gh release create "$RELEASE_TAG" "${FILES[@]}" --repo "$REPO" --title "Armbian for Mi Box S 2 (jaws) — build ${{ github.run_number }}" --notes "$NOTES"
           fi
           echo "https://github.com/${{ github.repository }}/releases/tag/$RELEASE_TAG"

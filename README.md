@@ -90,6 +90,40 @@ sha256sum -c sha256sums.txt
 
 ---
 
+## Сборка в GitHub Actions
+
+Образы собирает сам GitHub — вручную ничего собирать не нужно.
+Workflow `.github/workflows/build-images.yml`:
+
+* забирает базовый образ Armbian (trixie, S905X4) из официальных релизов
+  `ophub/amlogic-s9xxx-armbian` (модель `x96-max-plus-ultra` — тот же SoC SC2);
+* ставит вендорённое ядро `6.18.67-s905x4-ophub` из каталога `kernel/`;
+* подставляет кастомный DTB (`dtb/`) и конфигурацию загрузчика (`boot/`);
+* для варианта `lxqt` доустанавливает LXQt, Kodi, bluez и ИК-стек из
+  `deb.debian.org` (версии зафиксированы в `tools/ci/desktop-packages.txt`);
+* собирает `.img.gz`, сохраняет его артефактом и выкладывает в GitHub Release.
+
+Запуск вручную: **Actions → Сборка образов Mi Box S 2 (jaws) → Run workflow**.
+
+| Параметр | Значения | По умолчанию |
+|---|---|---|
+| `variant` | `both` / `server` / `lxqt` | `both` |
+| `base_image_url` | свой URL базового образа | пусто (ищем самый свежий) |
+| `publish` | публиковать в Release | `true` |
+| `release_tag` | тег релиза | `ci-<номер прогона>` |
+
+Триггеры: ручной запуск, коммит в `main` (если изменены `tools/`, `kernel/`,
+`dtb/`, `boot/` или сам workflow) и еженедельное расписание.
+
+Полный конвейер — `tools/ci/build-image-ci.sh`, помощник для MBR — `tools/ci/mbr.py`.
+
+> **Почему ядро лежит в репозитории.** Серия `s905x4-ophub` (с драйвером
+> `amlogic,meson-s4-dw-hdmi`, без которого на SC2 не работает HDMI) публиковалась
+> в релизе `ophub/kernel` тега `kernel_s905x4` как `deb-6.18.67.tar.gz`, но 7
+> декабря 2026 года релиз был перезаписан более старыми сборками. Опубликованный
+> ранее `6.18.67-1-s905x4-ophub` (ядро, модули, DTB-набор) теперь лежит в
+> каталоге `kernel/` этого репозитория — 52 МБ, GPL-2.0, сборка ophub/armbian.
+
 ## Пересборка
 
 ```bash
@@ -147,4 +181,7 @@ Panfrost, установка на eMMC через `armbian-install`.
 | `tools/dtb_dump.py` | разбор DTB без внешних зависимостей |
 | `boot/` | `boot.config`, `box-miboxs2.config`, `model_database.conf` (ophub) |
 | `dtb/` | собранный DTB в base64 |
-| `publish-release.sh` | публикация образов в GitHub Release |
+| `kernel/` | вендорённое ядро `6.18.67-s905x4-ophub` (vmlinuz, initrd, модули, config) |
+| `tools/ci/` | скрипты CI-сборки: `build-image-ci.sh`, `mbr.py`, манифест пакетов |
+| `.github/workflows/build-images.yml` | workflow сборки образов |
+| `publish-release.sh` | ручная публикация образов в GitHub Release |
