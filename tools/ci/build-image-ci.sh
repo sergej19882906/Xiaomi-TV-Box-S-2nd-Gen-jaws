@@ -84,21 +84,49 @@ for rel in rels:
     echo "https://github.com/$UPSTREAM_REPO/releases/download/$tag/$asset"
 }
 
+# Закреплённый в репозитории базовый образ (tools/ci/base-image.txt)
+PIN_FILE="$REPO_ROOT/tools/ci/base-image.txt"
+PIN_URL=""; PIN_SHA=""
+if [ -f "$PIN_FILE" ]; then
+    PIN_URL="$(awk '/^url:/ {print $2; exit}' "$PIN_FILE")"
+    PIN_SHA="$(awk '/^sha256:/ {print $2; exit}' "$PIN_FILE")"
+fi
+
+# download_base <url> [ожидаемая sha256]
+download_base() {
+    local url="$1" expect="${2:-}" got
+    curl -fL --retry 5 --retry-delay 5 -o base.img.gz "$url" || return 1
+    gzip -t base.img.gz || return 1
+    if [ -n "$expect" ]; then
+        got="$(sha256sum base.img.gz | cut -d' ' -f1)"
+        if [ "$got" != "$expect" ]; then
+            info "не совпала сумма базового образа: $got"
+            return 1
+        fi
+        info "сумма базового образа совпала"
+    fi
+    gunzip -c base.img.gz > base.img
+    rm -f base.img.gz
+    return 0
+}
+
 if [ -n "${BASE_IMAGE_FILE:-}" ]; then
     info "используем локальный базовый образ: $BASE_IMAGE_FILE"
     cp -f "$BASE_IMAGE_FILE" base.img
 elif [ -n "${BASE_IMAGE_URL:-}" ]; then
-    info "базовый образ: $BASE_IMAGE_URL"
-    curl -fL --retry 5 --retry-delay 5 -o base.img.gz "$BASE_IMAGE_URL"
-    gunzip -c base.img.gz > base.img
-    rm -f base.img.gz
+    info "базовый образ (задан вручную): $BASE_IMAGE_URL"
+    download_base "$BASE_IMAGE_URL" || die "не удалось скачать базовый образ"
 else
-    BASE_URL="$(resolve_base_url || true)"
-    [ -n "$BASE_URL" ] || die "не удалось найти базовый образ в релизах $UPSTREAM_REPO"
-    info "базовый образ: $BASE_URL"
-    curl -fL --retry 5 --retry-delay 5 -o base.img.gz "$BASE_URL"
-    gunzip -c base.img.gz > base.img
-    rm -f base.img.gz
+    if [ -n "$PIN_URL" ]; then
+        info "базовый образ (закреплён в репозитории): $PIN_URL"
+        download_base "$PIN_URL" "$PIN_SHA" || info "закреплённый образ недоступен, ищем самый свежий"
+    fi
+    if [ ! -f base.img ]; then
+        BASE_URL="$(resolve_base_url || true)"
+        [ -n "$BASE_URL" ] || die "не удалось найти базовый образ в релизах $UPSTREAM_REPO"
+        info "базовый образ (из релизов $UPSTREAM_REPO): $BASE_URL"
+        download_base "$BASE_URL" || die "не удалось скачать базовый образ"
+    fi
 fi
 ls -lh base.img
 

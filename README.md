@@ -119,7 +119,14 @@ Workflow `.github/workflows/build-images.yml`:
 Триггеры: ручной запуск, коммит в `main` (если изменены `tools/`, `kernel/`,
 `dtb/`, `boot/` или сам workflow) и еженедельное расписание.
 
-Полный конвейер — `tools/ci/build-image-ci.sh`, помощник для MBR — `tools/ci/mbr.py`.
+Полный конвейер — `tools/ci/build-image-ci.sh`, помощник для MBR — `tools/ci/mbr.py`,
+закреплённый базовый образ с URL и sha256 — `tools/ci/base-image.txt`,
+фиксированные версии и суммы десктопных пакетов — `tools/ci/desktop-packages.txt`.
+
+Сборка самодостаточна: всё, что определяет результат (DTB, ядро, конфиги загрузчика,
+состав и версии пакетов, базовый образ с контрольной суммой), лежит в репозитории.
+Со стороны приходят только сами файлы — из релизов ophub (базовый образ) и
+deb.debian.org (пакеты), и их состав зафиксирован.
 
 > **Почему ядро лежит в репозитории.** Серия `s905x4-ophub` (с драйвером
 > `amlogic,meson-s4-dw-hdmi`, без которого на SC2 не работает HDMI) публиковалась
@@ -186,6 +193,6 @@ Panfrost, установка на eMMC через `armbian-install`.
 | `boot/` | `boot.config`, `box-miboxs2.config`, `model_database.conf` (ophub) |
 | `dtb/` | собранный DTB в base64 |
 | `kernel/` | вендорённое ядро `6.18.67-s905x4-ophub` (vmlinuz, initrd, модули, config) |
-| `tools/ci/` | скрипты CI-сборки: `build-image-ci.sh`, `mbr.py`, манифест пакетов |
+| `tools/ci/` | скрипты CI-сборки: `build-image-ci.sh`, `mbr.py`, манифест пакетов, `base-image.txt` |
 | `.github/workflows/build-images.yml` | workflow сборки образов |
 | `publish-release.sh` | ручная публикация образов в GitHub Release |

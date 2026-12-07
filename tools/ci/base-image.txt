@@ -1,0 +1,12 @@
+# Базовый образ Armbian, на котором строится образ Mi Box S 2 (jaws).
+#
+# Это официальный релиз ophub/amlogic-s9xxx-armbian для того же SoC
+# (Amlogic S905X4 / SC2), модель x96-max-plus-ultra, дистрибутив trixie.
+# Релизы ophub скользящие: старые ассеты удаляются, поэтому здесь закреплены
+# URL и контрольная сумма. Если ассет исчезнет, workflow сам найдёт самый
+# свежий образ той же модели (см. resolve_base_url в build-image-ci.sh).
+#
+# Проверенная сборка: 2026.12.07, серверный вариант ci-8.
+url: https://github.com/ophub/amlogic-s9xxx-armbian/releases/download/Armbian_trixie_arm64_server_2026.12/Armbian_26.11.0_amlogic_x96-max-plus-ultra_trixie_6.18.64_server_2026.12.07.img.gz
+sha256: 37532046a43f07d6b0987e8b339a4fa9d6b9dd2d33338b561d7c1400edd78691
+size: 872040037
