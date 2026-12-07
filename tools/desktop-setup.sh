@@ -3,6 +3,8 @@
 # Запуск:  sudo bash desktop-setup.sh /путь/к/rootfs
 #
 # ВАЖНО: скрипт правит файлы внутри корневой ФС; применяйте ДО сборки образа.
+# Настройки железа (ИК/Bluetooth) вынесены в tools/hardware-setup.sh —
+# они применяются к ОБЕИМ сборкам, а не только к LXQt.
 set -e
 R="${1:?укажите путь к корневой ФС}"
 [ -d "$R/etc" ] || { echo "Это не корень ФС: $R"; exit 1; }
@@ -21,7 +23,6 @@ greeter-hide-users=true
 EOF
 mkdir -p "$R/etc/systemd/system/multi-user.target.wants"
 ln -sf /lib/systemd/system/lightdm.service "$R/etc/systemd/system/multi-user.target.wants/lightdm.service"
-ln -sf /lib/systemd/system/bluetooth.service "$R/etc/systemd/system/multi-user.target.wants/bluetooth.service"
 
 echo "== LXQt: WM по умолчанию openbox (иначе показывается диалог выбора WM) =="
 mkdir -p "$R/root/.config/lxqt"
@@ -42,25 +43,6 @@ Exec=/usr/bin/kodi-standalone
 Icon=kodi
 Terminal=false
 X-GNOME-Autostart-enabled=true
-EOF
-
-echo "== Автозагрузка модулей ИК и Bluetooth =="
-mkdir -p "$R/etc/modules-load.d"
-cat > "$R/etc/modules-load.d/ir-remote.conf" <<'EOF'
-# ИК-пульт Xiaomi Mi Box S 2:
-#  meson_ir       - драйвер ИК-приёмника Amlogic S4 (amlogic,meson-s4-ir)
-#  ir_nec_decoder - декодер NEC (пульт шлёт NEC)
-#  rc_beelink_gs1 - таблица клавиш, на которую ссылается DTB (linux,rc-map-name)
-#  rc_x96max      - запасная таблица NEC
-meson_ir
-ir_nec_decoder
-rc_beelink_gs1
-rc_x96max
-EOF
-cat > "$R/etc/modules-load.d/bluetooth.conf" <<'EOF'
-# Bluetooth-пульт: BT-функция Broadcom BCM4335 (класс SDIO 02) подхватывается btsdio
-btbcm
-btsdio
 EOF
 
 echo "== Ярлыки на рабочем столе =="
@@ -103,27 +85,4 @@ Terminal=true
 EOF
 chmod +x "$R/root/Desktop"/*.desktop
 
-echo "== Скрипт показа ИК-кодов =="
-mkdir -p "$R/usr/local/bin"
-cat > "$R/usr/local/bin/mibox-ir-codes" <<'EOF'
-#!/bin/sh
-# Показать ИК-коды пульта (нужен root).
-echo "Ждём ИК-приёмник (/dev/rc0)..."
-i=0
-while [ $i -lt 30 ]; do
-    [ -e /dev/rc0 ] && break
-    i=$((i+1)); sleep 1
-done
-if [ ! -e /dev/rc0 ]; then
-    echo "ИК-приёмник не появился. Проверьте: dmesg | grep -iE 'meson_ir|rc-core'"
-    exit 1
-fi
-echo "Приёмник найден. Нажимайте кнопки пульта (Ctrl+C - выход)."
-ir-keytable -c /dev/rc0
-EOF
-chmod +x "$R/usr/local/bin/mibox-ir-codes"
-
-echo "== /etc/ophub-release: новое ядро =="
-sed -i "s/^KERNEL_VERSION=.*/KERNEL_VERSION='6.18.67'/; s/^KERNEL_SIGNATURE=.*/KERNEL_SIGNATURE='s905x4-ophub'/" "$R/etc/ophub-release"
-
-echo "Готово. Не забудьте пересобрать modules.dep: depmod -b <rootfs> 6.18.67-s905x4-ophub"
+echo "Готово: LXQt, LightDM-автологин, Kodi, ярлыки."

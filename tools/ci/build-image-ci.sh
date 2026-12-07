@@ -233,13 +233,14 @@ sed -i "s|^MODEL_ID=.*|MODEL_ID='602'|; s|^MODEL_NAME=.*|MODEL_NAME='Xiaomi-MiBo
         s|^FDTFILE=.*|FDTFILE='meson-sc2-mibox-s2.dtb'|" "$REL_FILE"
 grep -E '^(KERNEL_VERSION|KERNEL_SIGNATURE|MODEL_ID|FDTFILE)=' "$REL_FILE" | sed 's/^/   /'
 
-# --------------------------------------------------- 7. десктопные пакеты (lxqt)
-if [ "$VARIANT" = "lxqt" ] && [ "${SKIP_DESKTOP:-0}" != "1" ] && [ "${SKIP_CHROOT:-0}" != "1" ]; then
-    log "7. Установка десктопных пакетов (LXQt, Kodi, bluez, ИК)"
-    DEB_DIR="$WORKDIR/debs"
-    mkdir -p "$DEB_DIR"
-    grep -v '^#' "$REPO_ROOT/tools/ci/desktop-packages.txt" | awk 'NF{print $1" "$2" "$3}' > "$WORKDIR/pkg.list"
-    info "пакетов: $(wc -l < "$WORKDIR/pkg.list")"
+# ------------------------------------------ 7. пакеты: ИК/BT (обе) + десктоп (lxqt)
+install_packages() {
+    # $1 - файл манифеста относительно корня репозитория, $2 - подпись
+    local manifest="$1" label="$2"
+    local DEB_DIR="$WORKDIR/debs"
+    rm -rf "$DEB_DIR"; mkdir -p "$DEB_DIR"
+    grep -v '^#' "$REPO_ROOT/$manifest" | awk 'NF{print $1" "$2" "$3}' > "$WORKDIR/pkg.list"
+    info "$label: пакетов: $(wc -l < "$WORKDIR/pkg.list")"
     ( cd "$DEB_DIR" && awk '{print $1}' "$WORKDIR/pkg.list" | \
         xargs -P 8 -n 1 curl -fsSL --retry 5 --retry-delay 3 -O ) || die "ошибка загрузки пакетов"
     ( cd "$DEB_DIR" && awk '{print $2"  "$3}' "$WORKDIR/pkg.list" | sha256sum -c --quiet ) || die "не совпали суммы пакетов"
@@ -247,16 +248,30 @@ if [ "$VARIANT" = "lxqt" ] && [ "${SKIP_DESKTOP:-0}" != "1" ] && [ "${SKIP_CHROO
 
     mkdir -p "$ROOTFS_DIR/tmp/debs"
     cp -f "$DEB_DIR"/*.deb "$ROOTFS_DIR/tmp/debs/"
-    log "7a. dpkg в chroot (qemu)"
+    log "7a. dpkg в chroot (qemu): $label"
     mount --bind /proc  "$ROOTFS_DIR/proc" 2>/dev/null || true
     mount --bind /sys  "$ROOTFS_DIR/sys"  2>/dev/null || true
-    mount --bind /dev  "$ROOTFS_DIR/dev"  2>/dev/null || true
+    mount --bind /dev  "$ROOTFS_DIR/dev" 2>/dev/null || true
     set +e
     chroot "$ROOTFS_DIR" /bin/bash -c "dpkg -i --force-confnew /tmp/debs/*.deb >/tmp/dpkg.log 2>&1; dpkg --configure -a >>/tmp/dpkg.log 2>&1; ldconfig; depmod -a $KVER >>/tmp/dpkg.log 2>&1"
     set -e
     tail -5 "$ROOTFS_DIR/tmp/dpkg.log" 2>/dev/null | sed 's/^/   /' || true
     rm -rf "$ROOTFS_DIR/tmp/debs" "$ROOTFS_DIR/tmp/dpkg.log"
     umount "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" 2>/dev/null || true
+}
+
+if [ "${SKIP_CHROOT:-0}" != "1" ]; then
+    if [ "$VARIANT" = "lxqt" ]; then
+        if [ "${SKIP_DESKTOP:-0}" != "1" ]; then
+            log "7. Установка десктопных пакетов (LXQt, Kodi, bluez, ИК)"
+            install_packages "tools/ci/desktop-packages.txt" "десктоп"
+        else
+            info "SKIP_DESKTOP=1 - десктопные пакеты пропущены"
+        fi
+    else
+        log "7. Установка пакетов ИК/Bluetooth (bluez, bluez-tools, ir-keytable)"
+        install_packages "tools/ci/hardware-packages.txt" "ИК/BT"
+    fi
 fi
 
 # ------------------------------------------------------- 8. чистка dpkg-базы
@@ -276,9 +291,12 @@ else
     rm -f "$ROOTFS_DIR/tmp/purge.log" "$ROOTFS_DIR/tmp/audit.log"
 fi
 
-# ------------------------------------------------------------ 9. настройки LXQt
+# --------------------------------------- 9. настройки железа (обе) и десктопа (lxqt)
+log "9. Настройки железа: ИК-приёмник и Bluetooth (hardware-setup.sh)"
+bash "$REPO_ROOT/tools/hardware-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
+
 if [ "$VARIANT" = "lxqt" ]; then
-    log "9. Настройка десктопа (desktop-setup.sh)"
+    log "9a. Настройка десктопа LXQt (desktop-setup.sh)"
     bash "$REPO_ROOT/tools/desktop-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
 fi
 
