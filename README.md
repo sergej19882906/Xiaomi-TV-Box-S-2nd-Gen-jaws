@@ -17,13 +17,15 @@
 
 | Сборка | Файл | Размер | sha256 |
 |---|---|---|---|
-| LXQt-десктоп + Kodi | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | 1 454 447 765 Б | `e606e54aaac04e7a0f214d353171edc4ca3a416374565d368dd69d197dd28a83` |
-| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` | 980 968 865 Б | `b5b462124cca3402db645735e33d3cfddf6cd2927c46f6fe4288a304b6909d1e` |
+| LXQt-десктоп + Kodi | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | ~1.45 ГБ | см. `sha256sums.txt` |
+| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` | ~0.98 ГБ | см. `sha256sums.txt` |
 
-Обе сборки получены **в GitHub Actions** (релиз `ci-8`):
+Обе сборки получены **в GitHub Actions**: каждый прогон публикует новый релиз,
+а файл `sha256sums.txt` в корне репозитория обновляется автоматически
+(коммит от `github-actions[bot]`).
 
 ```
-https://github.com/sergej19882906/Xiaomi-TV-Box-S-2nd-Gen-jaws/releases/tag/ci-8
+https://github.com/sergej19882906/Xiaomi-TV-Box-S-2nd-Gen-jaws/releases
 ```
 
 Образы **не хранятся в git** (лимит GitHub — 100 МБ на файл) — они лежат
@@ -103,8 +105,11 @@ Workflow `.github/workflows/build-images.yml`:
   `ophub/amlogic-s9xxx-armbian` (модель `x96-max-plus-ultra` — тот же SoC SC2);
 * ставит вендорённое ядро `6.18.67-s905x4-ophub` из каталога `kernel/`;
 * подставляет кастомный DTB (`dtb/`) и конфигурацию загрузчика (`boot/`);
-* для варианта `lxqt` доустанавливает LXQt, Kodi, bluez и ИК-стек из
-  `deb.debian.org` (версии зафиксированы в `tools/ci/desktop-packages.txt`);
+* в **обеих** сборках доустанавливает bluez, bluez-tools и ir-keytable и
+  настраивает ИК-приёмник и Bluetooth (`tools/hardware-setup.sh`, пакеты —
+  `tools/ci/hardware-packages.txt`);
+* для варианта `lxqt` доустанавливает LXQt и Kodi из `deb.debian.org`
+  (версии зафиксированы в `tools/ci/desktop-packages.txt`);
 * собирает `.img.gz`, сохраняет его артефактом и выкладывает в GitHub Release.
 
 Запуск вручную: **Actions → Сборка образов Mi Box S 2 (jaws) → Run workflow**.
@@ -188,11 +193,12 @@ Panfrost, установка на eMMC через `armbian-install`.
 | `docs/` | полные гайды по обеим сборкам |
 | `tools/patch_dtb.py` | бинарный патчер DTB |
 | `tools/build-image.sh` | сборка ext4 + образа + упаковка |
-| `tools/desktop-setup.sh` | настройка LXQt/LightDM/Kodi/ИК/BT в rootfs |
+| `tools/desktop-setup.sh` | настройка LXQt/LightDM/Kodi в rootfs |
+| `tools/hardware-setup.sh` | общие настройки ИК/Bluetooth в rootfs (обе сборки) |
 | `tools/dtb_dump.py` | разбор DTB без внешних зависимостей |
 | `boot/` | `boot.config`, `box-miboxs2.config`, `model_database.conf` (ophub) |
 | `dtb/` | собранный DTB в base64 |
 | `kernel/` | вендорённое ядро `6.18.67-s905x4-ophub` (vmlinuz, initrd, модули, config) |
-| `tools/ci/` | скрипты CI-сборки: `build-image-ci.sh`, `mbr.py`, манифест пакетов, `base-image.txt` |
+| `tools/ci/` | скрипты CI-сборки: `build-image-ci.sh`, `mbr.py`, манифесты пакетов (`desktop-packages.txt`, `hardware-packages.txt`), `base-image.txt` |
 | `.github/workflows/build-images.yml` | workflow сборки образов |
 | `publish-release.sh` | ручная публикация образов в GitHub Release |
