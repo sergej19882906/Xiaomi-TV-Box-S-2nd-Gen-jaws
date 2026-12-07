@@ -172,20 +172,24 @@ MTI="$BOOT_PART"
 mdel -i "$MTI" ::/zImage ::/uInitrd ::/vmlinuz ::/initrd.img ::/config ::/System.map 2>/dev/null || true
 mdel -i "$MTI" "::/vmlinuz-*" "::/uInitrd-*" "::/initrd.img-*" "::/config-*" "::/System.map-*" 2>/dev/null || true
 # новое ядро
-mcopy -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      ::/zImage
-mcopy -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      ::/uInitrd
-mcopy -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      "::/vmlinuz-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      "::/uInitrd-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/initrd.img-$KVER"   "::/initrd.img-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/config-$KVER"       "::/config-$KVER"
-mcopy -i "$MTI" "$WORKDIR/kboot/System.map-$KVER"   "::/System.map-$KVER"
+mcopy -o -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      ::/zImage
+mcopy -o -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      ::/uInitrd
+mcopy -o -i "$MTI" "$WORKDIR/kboot/vmlinuz-$KVER"      "::/vmlinuz-$KVER"
+mcopy -o -i "$MTI" "$WORKDIR/kboot/uInitrd-$KVER"      "::/uInitrd-$KVER"
+mcopy -o -i "$MTI" "$WORKDIR/kboot/initrd.img-$KVER"   "::/initrd.img-$KVER"
+mcopy -o -i "$MTI" "$WORKDIR/kboot/config-$KVER"       "::/config-$KVER"
+mcopy -o -i "$MTI" "$WORKDIR/kboot/System.map-$KVER"   "::/System.map-$KVER"
 # DTB и описание коробки
-mcopy -i "$MTI" "$DTB_SRC" ::/dtb/amlogic/meson-sc2-mibox-s2.dtb
-mcopy -i "$MTI" "$REPO_ROOT/boot/uEnv.txt"            ::/uEnv.txt 2>/dev/null || \
-mcopy -i "$MTI" "$REPO_ROOT/boot/boot.config"         ::/uEnv.txt
-mcopy -i "$MTI" "$REPO_ROOT/boot/boot.config"         ::/boot.config
-mcopy -i "$MTI" "$REPO_ROOT/boot/box-miboxs2.config"  ::/box-config/box-miboxs2.config
+mcopy -o -i "$MTI" "$DTB_SRC" ::/dtb/amlogic/meson-sc2-mibox-s2.dtb
+mcopy -o -i "$MTI" "$REPO_ROOT/boot/uEnv.txt"            ::/uEnv.txt 2>/dev/null || \
+mcopy -o -i "$MTI" "$REPO_ROOT/boot/boot.config"         ::/uEnv.txt
+mcopy -o -i "$MTI" "$REPO_ROOT/boot/boot.config"         ::/boot.config
+mcopy -o -i "$MTI" "$REPO_ROOT/boot/box-miboxs2.config"  ::/box-config/box-miboxs2.config
 mdir -i "$MTI" ::/ | sed 's/^/   FAT: /'
+for f in zImage uInitrd uEnv.txt boot.config box-config/box-miboxs2.config \n         dtb/amlogic/meson-sc2-mibox-s2.dtb "vmlinuz-$KVER" "uInitrd-$KVER"; do
+    mdir -i "$MTI" "::$f" >/dev/null 2>&1 || die "в boot-разделе нет $f"
+done
+info "boot-раздел: обязательные файлы на месте"
 
 # ------------------------------------------------------------- 6. метаданные
 log "6. Метаданные образа"
