@@ -17,22 +17,26 @@
 
 | Сборка | Файл | Размер | sha256 |
 |---|---|---|---|
-| LXQt-десктоп + Kodi | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | 1 336 384 820 Б | `f679eb92001b1e54dc70b2bd2f6668017f4dd9b27801b5845a93584124344fca` |
-| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` | 913 289 957 Б | `af18dbaed8a6eae34dcaee8f5e91029dd315cecff36b0b0b66460113fced8ee1` |
+| LXQt-десктоп + Kodi | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | 1 454 447 765 Б | `e606e54aaac04e7a0f214d353171edc4ca3a416374565d368dd69d197dd28a83` |
+| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` | 980 968 865 Б | `b5b462124cca3402db645735e33d3cfddf6cd2927c46f6fe4288a304b6909d1e` |
 
-Образы **не хранятся в git** (лимит GitHub — 100 МБ на файл), они публикуются
-в релизе этого репозитория:
+Обе сборки получены **в GitHub Actions** (релиз `ci-8`):
+
+```
+https://github.com/sergej19882906/Xiaomi-TV-Box-S-2nd-Gen-jaws/releases/tag/ci-8
+```
+
+Образы **не хранятся в git** (лимит GitHub — 100 МБ на файл) — они лежат
+в релизах этого репозитория. Скачать и проверить:
 
 ```bash
 git clone https://github.com/sergej19882906/Xiaomi-TV-Box-S-2nd-Gen-jaws.git
 cd Xiaomi-TV-Box-S-2nd-Gen-jaws
-
-# публикация (нужен gh CLI и права на репозиторий)
-bash publish-release.sh
-
-# скачать и проверить
 sha256sum -c sha256sums.txt
 ```
+
+Собрать и опубликовать вручную (не в CI) — `bash publish-release.sh`
+(нужен gh CLI или `GITHUB_TOKEN` с правом `contents:write`).
 
 > Скрипты залиты в git без бита исполнения (`100644`), поэтому запускайте их
 > через `bash script.sh` — либо один раз сделайте `chmod +x *.sh tools/*.sh`.
