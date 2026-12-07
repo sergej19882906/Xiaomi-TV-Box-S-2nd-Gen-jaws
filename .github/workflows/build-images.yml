@@ -156,6 +156,22 @@ jobs:
           fi
           echo "https://github.com/${{ github.repository }}/releases/tag/$RELEASE_TAG"
 
+      - name: Удалить предыдущие релизы (оставляем только текущий)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || format('ci-{0}', github.run_number) }}
+        run: |
+          set -e
+          for tag in $(gh release list --repo "$REPO" --limit 100 --json tagName --jq '.[].tagName' | grep -E '^ci-[0-9]+$' || true); do
+            [ "$tag" = "$RELEASE_TAG" ] && continue
+            echo "удаляю предыдущий релиз $tag"
+            gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag || echo "   не удалось удалить $tag"
+          done
+          echo "остались релизы:"
+          gh release list --repo "$REPO" --limit 100
+
       - name: Обновить sha256sums.txt в репозитории
         env:
           RELEASE_TAG: ${{ inputs.release_tag != '' && inputs.release_tag || format('ci-{0}', github.run_number) }}
