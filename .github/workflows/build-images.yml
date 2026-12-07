@@ -44,7 +44,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: build-images
+  group: build-images-v2
   cancel-in-progress: false
 
 jobs:
