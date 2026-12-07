@@ -24,12 +24,18 @@
 в релизе этого репозитория:
 
 ```bash
+git clone https://github.com/sergej19882906/Xiaomi-TV-Box-S-2nd-Gen-jaws.git
+cd Xiaomi-TV-Box-S-2nd-Gen-jaws
+
 # публикация (нужен gh CLI и права на репозиторий)
-./publish-release.sh
+bash publish-release.sh
 
 # скачать и проверить
 sha256sum -c sha256sums.txt
 ```
+
+> Скрипты залиты в git без бита исполнения (`100644`), поэтому запускайте их
+> через `bash script.sh` — либо один раз сделайте `chmod +x *.sh tools/*.sh`.
 
 Полные инструкции — в `docs/`:
 
@@ -95,10 +101,10 @@ python3 tools/patch_dtb.py meson-sc2-s905x4-ah212.dtb meson-sc2-mibox-s2.dtb \
     '/soc/bus@fe000000/video-decoder@320000:compatible:amlogic,sm1-vdec'
 
 # 2. десктоп (только для LXQt-сборки)
-sudo ./tools/desktop-setup.sh /path/to/rootfs
+sudo bash tools/desktop-setup.sh /path/to/rootfs
 
 # 3. образ
-sudo ROOT_SIZE_BLOCKS=1048576 ./tools/build-image.sh /path/to/rootfs boot.part head.bin out.img.gz
+sudo ROOT_SIZE_BLOCKS=1048576 bash tools/build-image.sh /path/to/rootfs boot.part head.bin out.img.gz
 ```
 
 Подробности — в `tools/RECIPE-README.txt`.

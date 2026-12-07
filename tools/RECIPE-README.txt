@@ -90,12 +90,12 @@ amlogic,meson-s4-dw-hdmi (в ядре есть только amlogic,meson-g12a-d
   bluez 5.82 + bluez-tools, rfkill
   ir-keytable 1.30.1
 
-  ./desktop-setup.sh <rootfs>
+  bash desktop-setup.sh <rootfs>
 
 
 4. Сборка образа
 ----------------
-  ./build-image.sh <rootfs> <boot.part> <head.bin> out.img.gz
+  bash build-image.sh <rootfs> <boot.part> <head.bin> out.img.gz
 
   Размер rootfs задаётся переменной ROOT_SIZE_BLOCKS (блоки по 4096 байт):
   1048576 = 4 ГиБ (сборка с LXQt), 768000 = 3 ГиБ (серверная сборка).

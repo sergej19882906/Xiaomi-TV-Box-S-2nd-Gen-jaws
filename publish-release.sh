@@ -11,8 +11,8 @@
 #   - сами .img.gz в каталоге IMAGES_DIR (по умолчанию ./images или ../output)
 #
 # Использование:
-#   ./publish-release.sh
-#   TAG=2026.12.08 IMAGES_DIR=/path ./publish-release.sh
+#   bash ./publish-release.sh
+#   TAG=2026.12.08 IMAGES_DIR=/path bash ./publish-release.sh
 #
 set -euo pipefail
 

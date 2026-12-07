@@ -1,7 +1,7 @@
 #!/bin/bash
 # Сборка образа Mi Box S 2 из подготовленных частей.
 #
-#   ./build-image.sh <каталог rootfs> <boot.part> <head.bin> <выходной .img.gz>
+#   bash build-image.sh <каталог rootfs> <boot.part> <head.bin> <выходной .img.gz>
 #
 # head.bin   - первые 4 МиБ образа (MBR + padding), в MBR уже прописан
 #              размер раздела 2 = 4 ГиБ (lba 1056768, 8388608 секторов)
