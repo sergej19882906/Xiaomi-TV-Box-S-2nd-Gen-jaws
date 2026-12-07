@@ -50,12 +50,36 @@ cd "$WORKDIR"
 log "1. Базовый образ Armbian ($BASE_MODEL)"
 
 resolve_base_url() {
-    local tag asset
+    local asset
+    # 1) GitHub API (когда доступен токен) - надёжнее, чем разбор HTML
+    if [ -n "${GITHUB_TOKEN:-}" ]; then
+        asset=$(curl -fsSL --max-time 60 -H "Authorization: Bearer $GITHUB_TOKEN" \
+                "https://api.github.com/repos/$UPSTREAM_REPO/releases?per_page=20" \
+            | python3 -c '
+import json, sys
+model = sys.argv[1]
+try:
+    rels = json.load(sys.stdin)
+except Exception:
+    rels = []
+for rel in rels:
+    for asset in rel.get("assets", []):
+        name = asset.get("name", "")
+        if ("amlogic_" + model + "_trixie") in name and "_server_" in name and name.endswith(".img.gz"):
+            print(asset.get("browser_download_url", ""))
+            sys.exit(0)
+' "$BASE_MODEL" 2>/dev/null || true)
+        [ -n "$asset" ] && { echo "$asset"; return 0; }
+    fi
+    # 2) разбор страницы релизов (без токена)
+    local tag
     tag=$(curl -fsSL --max-time 60 "https://github.com/$UPSTREAM_REPO/releases" \
           | grep -o 'releases/tag/Armbian_trixie_arm64_server_[0-9.]*' | head -1 | sed 's|releases/tag/||') || true
     [ -n "$tag" ] || return 1
     asset=$(curl -fsSL --max-time 60 "https://github.com/$UPSTREAM_REPO/releases/expanded_assets/$tag" \
-          | grep -o 'releases/download/[^"]*amlogic_${BASE_MODEL}_trixie[^"]*_server_[^"]*\.img\.gz' | head -1 | sed 's|releases/download/||') || true
+          | tr '"' '\n' \
+          | grep -E ".*releases/download/.*amlogic_${BASE_MODEL}_trixie.*_server_.*\\.img\\.gz$" \
+          | head -1 | sed 's|.*releases/download/[^/]*/||') || true
     [ -n "$asset" ] || return 1
     echo "https://github.com/$UPSTREAM_REPO/releases/download/$tag/$asset"
 }
@@ -83,6 +107,10 @@ log "2. Геометрия разделов"
 read -r P1_START P1_SECTORS P2_START P2_SECTORS <<<"$(python3 "$REPO_ROOT/tools/ci/mbr.py" parts base.img)"
 info "boot: lba=$P1_START секторов=$P1_SECTORS; rootfs: lba=$P2_START секторов=$P2_SECTORS"
 BOOT_OFFSET=$((P1_START * 512))
+BOOT_PART="$WORKDIR/boot.part"
+log "2a. Вырезаем boot-раздел (FAT, ${P1_SECTORS} секторов)"
+dd if=base.img of="$BOOT_PART" bs=512 skip="$P1_START" count="$P1_SECTORS" status=none
+ls -lh "$BOOT_PART"
 
 # ------------------------------------------------------------- 3. распаковка ФС
 log "3. Распаковка корневой ФС"
@@ -139,7 +167,7 @@ log "5. DTB и файлы загрузчика"
 DTB_SRC="$WORKDIR/meson-sc2-mibox-s2.dtb"
 base64 -d "$REPO_ROOT/dtb/meson-sc2-mibox-s2.dtb.b64" > "$DTB_SRC"
 
-MTI="base.img@@$BOOT_OFFSET"
+MTI="$BOOT_PART"
 # удаляем старое ядро из FAT-раздела
 mdel -i "$MTI" ::/zImage ::/uInitrd ::/vmlinuz ::/initrd.img ::/config ::/System.map 2>/dev/null || true
 mdel -i "$MTI" "::/vmlinuz-*" "::/uInitrd-*" "::/initrd.img-*" "::/config-*" "::/System.map-*" 2>/dev/null || true
@@ -234,8 +262,6 @@ rm -rf "$ROOTFS_DIR"
 HEAD_IMG="$WORKDIR/head.bin"
 python3 "$REPO_ROOT/tools/ci/mbr.py" set-part2-size base.img "$ROOTFS_IMG" "$HEAD_IMG" \
     $((ROOT_SIZE_BLOCKS / 8))
-BOOT_PART="$WORKDIR/boot.part"
-dd if=base.img of="$BOOT_PART" bs=512 skip="$P1_START" count="$P1_SECTORS" status=none
 rm -f base.img
 
 GAP_BYTES=$((P2_START * 512 - 4 * 1024 * 1024 - P1_SECTORS * 512))

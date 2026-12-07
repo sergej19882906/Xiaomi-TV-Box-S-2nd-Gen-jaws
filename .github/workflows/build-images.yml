@@ -91,6 +91,7 @@ jobs:
             VARIANT="${{ matrix.variant }}" \
             WORKDIR="$WORKDIR" \
             OUT_DIR="$OUT_DIR" \
+            GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" \
             BASE_IMAGE_URL="${{ inputs.base_image_url }}" \
             bash tools/ci/build-image-ci.sh
 
