@@ -264,7 +264,7 @@ mke2fs -t ext4 -U "$ROOT_UUID" -b 4096 -m 0 -L ROOTFS \
 rm -rf "$ROOTFS_DIR"
 
 HEAD_IMG="$WORKDIR/head.bin"
-python3 "$REPO_ROOT/tools/ci/mbr.py" set-part2-size base.img "$HEAD_IMG" $((ROOT_SIZE_BLOCKS / 8))
+python3 "$REPO_ROOT/tools/ci/mbr.py" set-part2-size base.img "$HEAD_IMG" $((ROOT_SIZE_BLOCKS * 8))
 rm -f base.img
 
 GAP_BYTES=$((P2_START * 512 - 4 * 1024 * 1024 - P1_SECTORS * 512))
