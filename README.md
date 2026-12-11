@@ -40,8 +40,9 @@ sha256sum -c sha256sums.txt
 Собрать и опубликовать вручную (не в CI) — `bash publish-release.sh`
 (нужен gh CLI или `GITHUB_TOKEN` с правом `contents:write`).
 
-> Скрипты залиты в git без бита исполнения (`100644`), поэтому запускайте их
-> через `bash script.sh` — либо один раз сделайте `chmod +x *.sh tools/*.sh`.
+> Часть скриптов лежит в git без бита исполнения (`100644` — `publish-release.sh`,
+> `tools/build-image.sh`, `tools/patch_dtb.py`, `tools/dtb_dump.py`), поэтому
+> запускайте их через `bash script.sh`; остальные уже помечены `100755`.
 
 Полные инструкции — в `docs/`:
 
@@ -110,7 +111,9 @@ Workflow `.github/workflows/build-images.yml`:
   `tools/ci/hardware-packages.txt`);
 * для варианта `lxqt` доустанавливает LXQt и Kodi из `deb.debian.org`
   (версии зафиксированы в `tools/ci/desktop-packages.txt`);
-* собирает `.img.gz`, сохраняет его артефактом и выкладывает в GitHub Release.
+* собирает `.img.gz`, сохраняет его артефактом и выкладывает в GitHub Release;
+* удаляет предыдущие релизы — в репозитории остаётся только свежая сборка;
+* обновляет `sha256sums.txt` в корне репозитория (коммит от `github-actions[bot]`).
 
 Запуск вручную: **Actions → Сборка образов Mi Box S 2 (jaws) → Run workflow**.
 
@@ -121,41 +124,66 @@ Workflow `.github/workflows/build-images.yml`:
 | `publish` | публиковать в Release | `true` |
 | `release_tag` | тег релиза | `ci-<номер прогона>` |
 
-Триггеры: ручной запуск, коммит в `main` (если изменены `tools/`, `kernel/`,
-`dtb/`, `boot/` или сам workflow) и еженедельное расписание.
+Триггеры: ручной запуск, коммит в `main` — если изменены `tools/ci/`, `dtb/`,
+`boot/`, файлы ядра в `kernel/` или сам workflow — и еженедельное расписание
+(понедельник 04:23 UTC).
 
 Полный конвейер — `tools/ci/build-image-ci.sh`, помощник для MBR — `tools/ci/mbr.py`,
 закреплённый базовый образ с URL и sha256 — `tools/ci/base-image.txt`,
-фиксированные версии и суммы десктопных пакетов — `tools/ci/desktop-packages.txt`.
+фиксированные версии и суммы пакетов — `tools/ci/desktop-packages.txt` (499, LXQt+Kodi)
+и `tools/ci/hardware-packages.txt` (3, ИК/BT для обеих сборок).
 
-Сборка самодостаточна: всё, что определяет результат (DTB, ядро, конфиги загрузчика,
-состав и версии пакетов, базовый образ с контрольной суммой), лежит в репозитории.
-Со стороны приходят только сами файлы — из релизов ophub (базовый образ) и
-deb.debian.org (пакеты), и их состав зафиксирован.
+Сборка самодостаточна: всё, что определяет результат, лежит в репозитории — ядро
+(`kernel/`, 89 МБ), кастомный DTB (`dtb/`), конфиги загрузчика и таблица
+моделей (`boot/`), состав и версии пакетов (манифесты `tools/ci/*.txt` с URL
+и sha256) и сами скрипты сборки.
+
+Не хранятся в git только два крупных внешних входа, и оба закреплены по
+контрольной сумме: базовый образ Armbian (872 МБ, `tools/ci/base-image.txt`) и
+502 пакета `.deb` из deb.debian.org. При скачивании суммы сверяются, при
+расхождении сборка падает. Если ассет базового образа исчезнет в скользящих
+релизах ophub, workflow сам найдёт самый свежий образ той же модели
+(`x96-max-plus-ultra`).
 
 > **Почему ядро лежит в репозитории.** Серия `s905x4-ophub` (с драйвером
 > `amlogic,meson-s4-dw-hdmi`, без которого на SC2 не работает HDMI) публиковалась
 > в релизе `ophub/kernel` тега `kernel_s905x4` как `deb-6.18.67.tar.gz`, но 7
 > декабря 2026 года релиз был перезаписан более старыми сборками. Опубликованный
 > ранее `6.18.67-1-s905x4-ophub` (ядро, модули, DTB-набор) теперь лежит в
-> каталоге `kernel/` этого репозитория — 52 МБ, GPL-2.0, сборка ophub/armbian.
+> каталоге `kernel/` этого репозитория — 89 МБ, GPL-2.0, сборка ophub/armbian.
 
 ## Пересборка
+
+Полностью автоматический путь — тот же, что и в CI:
+
+```bash
+# нужны: root, qemu-user-static для arm64, ~12 ГБ свободного места и интернет
+sudo VARIANT=server WORKDIR=/tmp/mibox-build bash tools/ci/build-image-ci.sh
+sudo VARIANT=lxqt   WORKDIR=/tmp/mibox-build bash tools/ci/build-image-ci.sh
+```
+
+Ручной рецепт по шагам (без chroot) — если образ собирается из уже подготовленного rootfs:
 
 ```bash
 # 1. DTB из официального пакета ophub
 python3 tools/patch_dtb.py meson-sc2-s905x4-ah212.dtb meson-sc2-mibox-s2.dtb \
     '/:model:Xiaomi Mi TV Box S 2nd Gen (MDZ-28-AA)' \
-    '/:compatible:amlogic,ah212\0amlogic,sc2\0xiaomi,mitv-afkr0' \
-    '/soc/gpu@fe400000:compatible:amlogic,meson-g12a-mali\0arm,mali-bifrost' \
+    '/:compatible:amlogic,ah212 amlogic,sc2 xiaomi,mitv-afkr0' \
+    '/soc/gpu@fe400000:compatible:amlogic,meson-g12a-mali arm,mali-bifrost' \
     '/soc/bus@fe000000/video-decoder@320000:compatible:amlogic,sm1-vdec'
 
-# 2. десктоп (только для LXQt-сборки)
+# 2. ИК-приёмник и Bluetooth — обязательно для обеих сборок
+sudo bash tools/hardware-setup.sh /path/to/rootfs
+
+# 3. десктоп (только для LXQt-сборки)
 sudo bash tools/desktop-setup.sh /path/to/rootfs
 
-# 3. образ
+# 4. образ
 sudo ROOT_SIZE_BLOCKS=1048576 bash tools/build-image.sh /path/to/rootfs boot.part head.bin out.img.gz
 ```
+
+> В ручном рецепте не пропускайте шаг 2: без него образ соберётся, но останется
+> без ИК-приёмника и Bluetooth.
 
 Подробности — в `tools/RECIPE-README.txt`.
 
