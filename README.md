@@ -197,6 +197,12 @@ sudo ROOT_SIZE_BLOCKS=1048576 bash tools/build-image.sh /path/to/rootfs boot.par
 `/etc/ophub-release`, таблица моделей, состав пакетов dpkg, `modules.dep`,
 свойства DTB (сверка всех 1347), целостность ext4 (`e2fsck`).
 
+По последней сборке (релиз `ci-18`): в серверной сборке 486 пакетов, в LXQt — 982,
+все со статусом `install ok installed`; в серверной сборке присутствуют
+`bluez%BT/, `bluez-tools%BT/, `ir-keytable` и helper `mibox-ir-codes`
+(0755) вместе с %BT/etc/modules-load.d/ir-remote.conf` и `bluetooth.conf` —
+то есть ИК-приёмник и Bluetooth настроены в обеих сборках.
+
 **Требует реального устройства:** загрузка ядра и картинка на HDMI, звук по HDMI,
 подъём Wi-Fi с конкретным Broadcom-чипом, ИК- и Bluetooth-пульт, стабильность
 Panfrost, установка на eMMC через `armbian-install`.
