@@ -16,11 +16,11 @@ mkdir -p "$LIBDIR"
 KEEP='^(ld-linux-aarch64\.so\.1|libc\.so\.6|libm\.so\.6|libdl\.so\.2|libpthread\.so\.0|librt\.so\.1|libresolv\.so\.2|libgcc_s\.so\.1|libstdc\+\+\.so\.6|libvulkan\.so\.1|libGL\.so\.1|libGLX\.so\.0|libEGL\.so\.1|libgbm\.so\.1|libglapi\.so\.0)$'
 
 copied=0
-queue="$PREFIX/bin/mpv"
+queue=("$PREFIX/bin/mpv")
 
-while [ -n "$queue" ]; do
-    cur=$(echo "$queue" | cut -d' ' -f1)
-    queue=$(echo "$queue" | cut -d' ' -f2-)
+while [ "${#queue[@]}" -gt 0 ]; do
+    cur="${queue[0]}"
+    queue=("${queue[@]:1}")
     while read -r line; do
         lib=$(echo "$line" | sed -n 's/.*=> \(\/[^ ]*\).*/\1/p')
         if [ -z "$lib" ]; then
@@ -37,13 +37,13 @@ while [ -n "$queue" ]; do
             cp -L "$lib" "$dest"
             chmod 0755 "$dest"
             copied=$((copied + 1))
-            queue="$queue $dest"
+            queue+=("$dest")
         fi
     done <<< "$(ldd "$cur" 2>/dev/null || true)"
 done
 
 echo "скопировано библиотек: $copied"
-missing=$(ldd "$PREFIX/bin/mpv" | grep 'not found' || true)
+missing=$(ldd "$PREFIX/bin/mpv" 2>/dev/null | grep 'not found' || true)
 if [ -n "$missing" ]; then
     echo "ВНИМАНИЕ: не найдены библиотеки:"
     echo "$missing"
