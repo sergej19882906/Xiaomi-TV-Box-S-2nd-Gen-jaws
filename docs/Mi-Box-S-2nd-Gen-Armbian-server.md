@@ -289,20 +289,33 @@ sudo systemctl enable --now kodi
 
 ### Аппаратный декодер (для ffmpeg / Jellyfin)
 
-В ядре работает `meson-vdec` (V4L2 stateless M2M: H.264, HEVC, VP9) — нода
+В ядре работает `meson-vdec` (V4L2 stateless/request: H.264, HEVC, VP9) — нода
 декодера в DTB переведена на `amlogic,sm1-vdec`, и драйвер её подхватывает.
+
+**Важно:** драйвер умеет только V4L2 stateless (request) API. Старый stateful
+`v4l2m2m`, который есть в стоковом ffmpeg из Debian, его не покрывает —
+декодеры `h264_v4l2m2m` и подобные с `meson-vdec` не работают.
 
 ```
 dmesg | grep -iE 'meson-vdec|vdec'
 ls /dev/video*
-sudo apt install -y ffmpeg v4l-utils
-ffmpeg -decoders | grep v4l2m2m        # h264_v4l2m2m, hevc_v4l2m2m, vp9_v4l2m2m
-ffmpeg -c:v h264_v4l2m2m -i input.mp4 -f rawvideo out.yuv
+sudo apt install -y v4l-utils
+v4l2-ctl -d /dev/video0 --all
 ```
 
-Jellyfin привозит собственный ffmpeg — проверьте у него
-`ffmpeg -decoders | grep v4l2m2m`; если декодеров нет, соберите ffmpeg с
-`--enable-v4l2-m2m`.
+Чтобы декодировать в железе, нужен ffmpeg с hwaccel `v4l2request` —
+такая сборка (FFmpeg 8.1.1 + mpv 0.41.0) уже есть **в LXQt-сборке**,
+в `/opt/mpv-hwaccel`. В серверной сборке её нет: сервер headless, и ставить
+плеер там незачем.
+
+```bash
+# в LXQt-сборке:
+/opt/mpv-hwaccel/bin/ffmpeg -hide_banner -hwaccels          # v4l2request
+/opt/mpv-hwaccel/bin/ffmpeg -hwaccel v4l2request -i input.mp4 out.mkv
+```
+
+Jellyfin привозит собственный ffmpeg: там нужен именно hwaccel
+`v4l2request` (проверьте `ffmpeg -hwaccels`), а не `v4l2m2m`.
 
 ### Jellyfin
 
@@ -401,7 +414,7 @@ VARIANT=lxqt   WORKDIR=/tmp/mibox-build bash tools/ci/build-image-ci.sh
 | Что | Состояние |
 |---|---|
 | Widevine / Netflix 4K | **нет** — нужен Android TV |
-| Аппаратное декодирование видео | **есть** в ядре (`meson-vdec`), умеет ffmpeg; Kodi — нет (программно) |
+| Аппаратное декодирование видео | **есть** в ядре (`meson-vdec`, только stateless API); рабочий ffmpeg/mpv с `v4l2request` — в LXQt-сборке; Kodi — нет (программно) |
 | 3D (Mali-G31) | Panfrost, OpenGL ES 3.1; Vulkan нет |
 | RAM | 2 ГБ — Kodi/Jellyfin по отдельности, вместе — впритык |
 | Ethernet | нет, только USB-адаптер или Wi-Fi |
