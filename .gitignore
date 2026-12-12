@@ -4,3 +4,5 @@
 images/
 *.tmp
 .DS_Store
+# служебные файлы NFS (silly rename) на сетевом диске
+.nfs*
