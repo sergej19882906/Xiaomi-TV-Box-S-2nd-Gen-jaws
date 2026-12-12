@@ -20,7 +20,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libplacebo-dev libass-dev libfreetype-dev libharfbuzz-dev \
         libdrm-dev libudev-dev libdisplay-info-dev \
         libx11-dev libxext-dev libxfixes-dev libxrandr-dev libxrender-dev \
-        libxi-dev libxcb1-dev libwayland-dev wayland-protocols \
+        libxi-dev libxcb1-dev libxfixes-dev libxss-dev libxpresent-dev \
+        libwayland-dev wayland-protocols libxkbcommon-dev \
+        libpulse-dev liblcms2-dev \
         libvulkan-dev libegl-dev libgbm-dev libgl-dev \
         libjpeg-dev libgumbo-dev libasound2-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -74,7 +76,8 @@ RUN set -eux; \
         -Dlua=disabled -Djavascript=disabled -Duchardet=disabled \
         -Dlibarchive=disabled -Dbuild-date=false -Dmanpage-build=disabled \
         -Dhtml-build=disabled -Dpdf-build=disabled \
-        -Dc_link_args="-Wl,-rpath,$PREFIX/lib"; \
+        -Dc_link_args="-Wl,-rpath,$PREFIX/lib" || \
+        { echo "=== meson не настроился, лог: ==="; cat build/meson-logs/meson-logs.txt; exit 1; }; \
     ninja -C build; \
     ninja -C build install; \
     rm -rf "/src/mpv-$MPV_VERSION"
