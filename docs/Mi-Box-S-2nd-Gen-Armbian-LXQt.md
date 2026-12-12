@@ -411,9 +411,10 @@ sudo ir-keytable -c /dev/rc0         # нажимайте кнопки, смот
 * модули нового ядра на месте, `modules.dep` пересобран (`depmod`), т.е.
   `meson_ir`, `ir_nec_decoder`, `rc_beelink_gs1`, `btsdio` загрузятся по имени;
 * ext4 собран с тем же UUID и меткой, проходит `e2fsck` без ошибок;
-* в LXQt-образе: `/opt/mpv-hwaccel/bin/mpv --hwdec=help` выводит `v4l2request`,
-  `/opt/mpv-hwaccel/bin/ffmpeg -hwaccels` выводит `v4l2request` (проверяется в CI
-  при сборке образа, иначе сборка падает);
+* в LXQt-образе: `/opt/mpv-hwaccel/bin/mpv --hwdec=help` выводит `v4l2request`
+  и `v4l2request-copy` (h264, hevc, mpeg2video, vp8, vp9, av1),
+  `/opt/mpv-hwaccel/bin/ffmpeg -hwaccels` выводит `v4l2request` — проверка идёт
+  прямо в образе (chroot, arm64 под qemu), иначе сборка падает;
 * в DTB изменены ровно 4 свойства, остальное идентично официальному
   `meson-sc2-s905x4-ah212.dtb` (сравнение всех 1347 свойств).
 
@@ -435,7 +436,7 @@ sudo ir-keytable -c /dev/rc0         # нажимайте кнопки, смот
 
 | Файл | Что это |
 |---|---|
-| `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | готовый образ (разделённые разделы, FAT + ext4). Собирается автоматически в GitHub Actions; актуальный размер и sha256 — в `sha256sums.txt` в корне репозитория и на странице релизов |
+| `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.12.img.gz` | готовый образ (разделённые разделы, FAT + ext4). Собирается автоматически в GitHub Actions; актуальный размер и sha256 — в `sha256sums.txt` в корне репозитория и на странице релизов |
 | `meson-sc2-mibox-s2.dtb` | кастомный DTB (тот же, что в образе) |
 | `recipe.zip` | скрипты пересборки: `patch_dtb.py` (бинарный патчер DTB), `hardware-setup.sh` (ИК/Bluetooth), `desktop-setup.sh` (настройка десктопа в rootfs), `build-image.sh` (сборка образа), `model_database.conf`, `boot.config`, `box-miboxs2.config`, итоговый DTB. В репозитории то же самое разложено по папкам `tools/` и `boot/`; полная сборка запускается в `.github/workflows/build-images.yml` |
 | `Mi-Box-S-2nd-Gen-Armbian-server.md` | гайд по серверной сборке (тот же DTB и ядро, без графики) |

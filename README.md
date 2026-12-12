@@ -17,8 +17,8 @@
 
 | Сборка | Файл | Размер | sha256 |
 |---|---|---|---|
-| LXQt-десктоп + Kodi | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.07.img.gz` | ~1.45 ГБ | см. `sha256sums.txt` |
-| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.07.img.gz` | ~0.98 ГБ | см. `sha256sums.txt` |
+| LXQt-десктоп + Kodi + mpv с HW-декодом | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_lxqt_2026.12.12.img.gz` | 1 484 977 951 Б | `ec1d483f86db136785edeb848abf5c1900b1b4de7ef5455d41d363e6b921621c` |
+| Серверная (headless) | `Armbian_26.11.0_amlogic_s905x4-mibox-s2_trixie_6.18.67_server_2026.12.12.img.gz` | 983 347 359 Б | `c80f75cf18e50e93bf0c0171330474d1573e7f63a452734d03b8a6d5b0e8a5a7` |
 
 Обе сборки получены **в GitHub Actions**: каждый прогон публикует новый релиз,
 а файл `sha256sums.txt` в корне репозитория обновляется автоматически
@@ -244,8 +244,12 @@ sudo ROOT_SIZE_BLOCKS=1048576 bash tools/build-image.sh /path/to/rootfs boot.par
 `/etc/ophub-release`, таблица моделей, состав пакетов dpkg, `modules.dep`,
 свойства DTB (сверка всех 1347), целостность ext4 (`e2fsck`).
 
-По последней сборке (релиз `ci-18`): в серверной сборке 486 пакетов, в LXQt — 982,
-все со статусом `install ok installed`; в серверной сборке присутствуют
+По последней сборке (релиз `ci-26`): в серверной сборке 486 пакетов, в LXQt — 982,
+все со статусом `install ok installed`; `dpkg --audit` пуст. В LXQt-сборке
+проверено прямо в образе (в chroot, arm64 под qemu): `mpv --hwdec=help` выводит
+`v4l2request` и `v4l2request-copy` (h264, hevc, mpeg2video, vp8, vp9, av1),
+`ffmpeg -hwaccels` выводит `v4l2request`; если проверка не проходит — сборка
+падает. В серверной сборке присутствуют
 `bluez%BT/, `bluez-tools%BT/, `ir-keytable` и helper `mibox-ir-codes`
 (0755) вместе с %BT/etc/modules-load.d/ir-remote.conf` и `bluetooth.conf` —
 то есть ИК-приёмник и Bluetooth настроены в обеих сборках.
