@@ -295,18 +295,6 @@ fi
 log "9. Настройки железа: ИК-приёмник и Bluetooth (hardware-setup.sh)"
 bash "$REPO_ROOT/tools/hardware-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
 
-if [ "$VARIANT" = "lxqt" ]; then
-    log "9a. Настройка десктопа LXQt (desktop-setup.sh)"
-    bash "$REPO_ROOT/tools/desktop-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
-
-    log "9b. mpv с аппаратным декодированием (V4L2 Request API)"
-    MPV_TARBALL="${MPV_HWACCEL_TARBALL:-}"
-    [ -n "$MPV_TARBALL" ] && [ -f "$MPV_TARBALL" ] || \
-        die "не найден архив с mpv-hwaccel (MPV_HWACCEL_TARBALL=$MPV_TARBALL)"
-    bash "$REPO_ROOT/tools/mpv-setup.sh" "$ROOTFS_DIR" "$MPV_TARBALL" | sed 's/^/   /'
-    verify_mpv_hwaccel "$ROOTFS_DIR"
-fi
-
 # Проверка собранного mpv/ffmpeg прямо в chroot (через qemu-user-static)
 verify_mpv_hwaccel() {
     local root="$1" out_mpv out_ff rc
@@ -325,6 +313,18 @@ verify_mpv_hwaccel() {
     info "mpv --hwdec=help: v4l2request на месте"
     info "ffmpeg -hwaccels: v4l2request на месте"
 }
+
+if [ "$VARIANT" = "lxqt" ]; then
+    log "9a. Настройка десктопа LXQt (desktop-setup.sh)"
+    bash "$REPO_ROOT/tools/desktop-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
+
+    log "9b. mpv с аппаратным декодированием (V4L2 Request API)"
+    MPV_TARBALL="${MPV_HWACCEL_TARBALL:-}"
+    [ -n "$MPV_TARBALL" ] && [ -f "$MPV_TARBALL" ] || \
+        die "не найден архив с mpv-hwaccel (MPV_HWACCEL_TARBALL=$MPV_TARBALL)"
+    bash "$REPO_ROOT/tools/mpv-setup.sh" "$ROOTFS_DIR" "$MPV_TARBALL" | sed 's/^/   /'
+    verify_mpv_hwaccel "$ROOTFS_DIR"
+fi
 
 # ------------------------------------------------------------- 10. сборка образа
 log "10. Сборка образа"

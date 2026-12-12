@@ -55,7 +55,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Кэш собранного mpv/FFmpeg
+        id: mpv-cache
+        uses: actions/cache@v4
+        with:
+          path: \${{ runner.temp }}/mpv-hwaccel/out
+          key: mpv-hwaccel-\${{ hashFiles('tools/ci/mpv/**') }}
+
       - name: Сборка mpv/FFmpeg с V4L2 Request API
+        if: steps.mpv-cache.outputs.cache-hit != 'true'
         run: bash tools/ci/build-mpv-hwaccel.sh
 
       - name: Сохранить артефакт
