@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libplacebo-dev libass-dev libfreetype-dev libharfbuzz-dev \
         libdrm-dev libudev-dev libdisplay-info-dev \
         libx11-dev libxext-dev libxfixes-dev libxrandr-dev libxrender-dev \
-        libxi-dev libxcb1-dev libwayland-dev \
+        libxi-dev libxcb1-dev libwayland-dev wayland-protocols \
         libvulkan-dev libegl-dev libgbm-dev libgl-dev \
         libjpeg-dev libgumbo-dev libasound2-dev \
     && rm -rf /var/lib/apt/lists/*
