@@ -33,6 +33,7 @@
 | Десктоп | LXQt 2.1.1 (lxqt-core 33.2, lxqt-panel 2.1.4), Openbox 3.6.1, LightDM 1.32.0, Xorg 21.1.16 |
 | Графика | Mesa 25.0.7, драйвер `panfrost_dri.so` (Mesa), Xorg modesetting + glamor |
 | Медиа | Kodi 21.2, pulseaudio 17.0, pcmanfm-qt 2.1, qterminal, qpdfview, featherpad |
+| Плеер с HW-декодом | mpv 0.41.0 + FFmpeg 8.1.1 с патчем `v4l2request` в `/opt/mpv-hwaccel` (`/usr/local/bin/mpv`, конфиг `/etc/mpv/mpv.conf`) |
 | Связь | bluez 5.82 + bluez-tools, rfkill, NetworkManager, wpa_supplicant |
 | Пульт | ir-keytable 1.30.1, модули `meson_ir`, `ir_nec_decoder`, `rc_beelink_gs1` |
 | DTB | `/dtb/amlogic/meson-sc2-mibox-s2.dtb` (кастомный) |
@@ -131,27 +132,63 @@ dmesg | grep -iE 'panfrost|mali|meson.*gpu'
 
 ## 6. Аппаратная обработка видео
 
-**Коротко: аппаратный декодер в образе есть и включён, но пользоваться им
-умеет не всё ПО.**
+**Коротко: в LXQt-сборке есть mpv и ffmpeg, умеющие использовать
+аппаратный декодер `meson-vdec` через V4L2 stateless (request) API.**
 
-* В ядре есть модуль `meson-vdec.ko` — V4L2 stateless M2M-декодер Amlogic
+* В ядре есть модуль `meson-vdec.ko` — V4L2 stateless (request) декодер Amlogic
   (H.264, HEVC, VP9). Таблица совместимостей: `amlogic,sm1-vdec` (плюс g12a/g12b/gxbb/gxl/gxlx/gxm).
 * В официальном DTB ophub нода декодера называлась `amlogic,sc2-vdec` — такого
   совместимого драйвера в ядре **нет**, и модуль просто не подхватил бы ноду.
   Мы переименовали её в `amlogic,sm1-vdec`.
-* Имена тактов в ноде (`dos`, `vdec_1`, `vdec_hevc`, `vdec_hevcf`) **в точности**
+* Имена таклов в ноде (`dos`, `vdec_1`, `vdec_hevc`, `vdec_hevcf`) **в точности**
   те, которые запрашивает `meson-vdec`, так что привязка происходит без ошибок.
 * Отдельного «meson-vpu»/проприетарного Codec API в ядре нет — это не Android,
   где декодирование шло через закрытый `aml_codec` от Amlogic.
+* Важная деталь: драйвер работает **только** через V4L2 stateless (request) API.
+  Старый stateful `v4l2m2m` его не покрывает, поэтому стоковый ffmpeg из Debian
+  (`h264_v4l2m2m` и подобные) этот декодер использовать не может.
 
-Чем это можно пользоваться:
+### 6.1. mpv с аппаратным декодированием
+
+В образе лежит отдельная сборка mpv + FFmpeg с поддержкой stateless V4L2:
+
+| Компонент | Версия | Патч | Что даёт |
+|---|---|---|---|
+| FFmpeg | 8.1.1 | `v4l2-request`, `v4l2-drmprime` | hwaccel `v4l2request` |
+| mpv | 0.41.0 | mpv PR #14690 | hwdec `v4l2request` и `v4l2request-overlay` |
+
+Собирается это в CI на arm64-раннере, в контейнере `debian:trixie-slim` — та же
+дистрибуция, что и образ, поэтому ABI совпадает. Лежит всё в
+`/opt/mpv-hwaccel`; системные библиотеки не подменяются (у mpv свой
+libavcodec внутри), так что Kodi продолжает работать на системном FFmpeg.
+
+```bash
+# проверка, что hwdec на месте
+mpv --hwdec=help
+/opt/mpv-hwaccel/bin/ffmpeg -hide_banner -hwaccels
+
+# обычный запуск
+mpv video.mp4
+```
+
+По умолчанию в `/etc/mpv/mpv.conf` включён `hwdec=v4l2request-copy`:
+декодирование в железе, кадр копируется в память — такой режим работает в
+обычной сессии LXQt/X11. Для вывода без копирования (кадр сразу в DRM) нужна
+сессия на DRM без X11:
+
+```bash
+mpv --gpu-context=drm --hwdec=v4l2request video.mp4
+```
+
+### 6.2. Чем это можно пользоваться
 
 | Потребитель | Аппаратный декодер | Комментарий |
 |---|---|---|
-| **ffmpeg** (`apt install ffmpeg`) | **да** | декодеры `h264_v4l2m2m` / `hevc_v4l2m2m` / `vp9_v4l2m2m`; запуск: `ffmpeg -c:v h264_v4l2m2m -i in.mp4 out.yuv` |
-| **mpv / VLC / GStreamer** | нет «из коробки» | они не работают с V4L2 stateless M2M (legacy V4L2 M2M — другой API) |
-| **Kodi** | **нет** | Kodi не умеет V4L2 stateless M2M; видео декодируется программно (CPU) |
-| **Jellyfin** (серверное транскодирование) | зависит от сборки ffmpeg | Jellyfin привозит свой ffmpeg; проверьте `ffmpeg -decoders \| grep v4l2m2m` |
+| **mpv** (`/opt/mpv-hwaccel`) | **да** | hwdec `v4l2request` / `v4l2request-copy` |
+| **ffmpeg** (`/opt/mpv-hwaccel`) | **да** | hwaccel `v4l2request`: `ffmpeg -hwaccel v4l2request -i in.mp4 out.mkv` |
+| **ffmpeg** из Debian | нет | только stateful `v4l2m2m`, а `meson-vdec` — stateless |
+| **Kodi** | **нет** | Kodi не умеет V4L2 stateless; видео декодируется программно (CPU) |
+| **VLC / GStreamer** | нет | stateless V4L2 не поддерживают |
 
 Практические ограничения:
 
@@ -164,6 +201,10 @@ dmesg | grep -iE 'meson-vdec|vdec'
 ls /dev/video*
 v4l2-ctl -d /dev/video0 --all   # нужен пакет v4l-utils
 ```
+
+> **Не проверено на устройстве:** сам факт аппаратного декодирования на этой
+> коробке подтвердить без стенда нельзя. CI проверяет только, что бинарники
+> собираются и действительно содержат `v4l2request`.
 
 ---
 
@@ -370,6 +411,9 @@ sudo ir-keytable -c /dev/rc0         # нажимайте кнопки, смот
 * модули нового ядра на месте, `modules.dep` пересобран (`depmod`), т.е.
   `meson_ir`, `ir_nec_decoder`, `rc_beelink_gs1`, `btsdio` загрузятся по имени;
 * ext4 собран с тем же UUID и меткой, проходит `e2fsck` без ошибок;
+* в LXQt-образе: `/opt/mpv-hwaccel/bin/mpv --hwdec=help` выводит `v4l2request`,
+  `/opt/mpv-hwaccel/bin/ffmpeg -hwaccels` выводит `v4l2request` (проверяется в CI
+  при сборке образа, иначе сборка падает);
 * в DTB изменены ровно 4 свойства, остальное идентично официальному
   `meson-sc2-s905x4-ah212.dtb` (сравнение всех 1347 свойств).
 
@@ -382,6 +426,8 @@ sudo ir-keytable -c /dev/rc0         # нажимайте кнопки, смот
 * реальная производительность Panfrost и стабильность;
 * работа `meson-vdec` вживую (привязка ноды проверялась по таблицам совместимости
   и именам тактов, без железа).
+* фактическое декодирование через `v4l2request` на самой коробке (в CI проверяется
+  только наличие опции в собранных бинарниках).
 
 ---
 

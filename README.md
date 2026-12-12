@@ -63,10 +63,54 @@ sha256sum -c sha256sums.txt
 | ИК-пульт | **работает** — `amlogic,meson-s4-ir` + NEC-декодер + таблица `rc-beelink-gs1` |
 | Bluetooth-пульт | bluez 5.82, `btsdio` подхватывает BT-функцию BCM4335 по SDIO |
 | GPU (3D) | Mali-G31 MP2 через **Panfrost** (OpenGL ES 3.1). Vulkan у Panfrost нет |
-| Аппаратный декодер | `meson-vdec` (V4L2 stateless M2M, H.264/HEVC/VP9) — умеет ffmpeg; Kodi — нет |
+| Аппаратный декодер | `meson-vdec` (V4L2 stateless/request API, H.264/HEVC/VP9) — в LXQt-сборке работает через mpv и ffmpeg с патчем `v4l2request`; Kodi — нет |
 | Ethernet | разъёма на коробке нет (только USB-адаптер или Wi-Fi) |
 | Аналоговый видео | отключён в DTB |
 | Кнопка/индикатор | кнопки питания нет, `gpio-leds` в DTB нет |
+
+---
+
+## Аппаратное декодирование видео (mpv)
+
+Драйвер `meson-vdec` в нашем ядре умеет только **V4L2 stateless (request) API**.
+Стоковые Debian-пакеты этот API не поддерживают: у mpv 0.40 нет опции
+`v4l2request`, FFmpeg 7.1 знает только старый stateful `v4l2m2m`, Kodi 21.2 —
+тоже без stateless V4L2. Поэтому в LXQt-сборку добавляются собственные бинарники,
+собранные в CI на arm64-раннере (контейнер `debian:trixie-slim` — та же
+дистрибуция, что и образ, поэтому ABI совпадает):
+
+| Компонент | Версия | Патч | Что даёт |
+|---|---|---|---|
+| FFmpeg | 8.1.1 | `v4l2-request`, `v4l2-drmprime` | hwaccel `v4l2request` |
+| mpv | 0.41.0 | mpv PR #14690 | hwdec `v4l2request` и `v4l2request-overlay` |
+
+Куда это попадает в образе:
+
+* `/opt/mpv-hwaccel/bin/mpv` и `/opt/mpv-hwaccel/bin/ffmpeg` — самодостаточная
+  сборка (свой libavcodec внутри, системные библиотеки не подменяются);
+* `/usr/local/bin/mpv` — обёртка на этот бинарник;
+* `/etc/mpv/mpv.conf` — `hwdec=v4l2request-copy` по умолчанию;
+* пункт меню «mpv (аппаратное декодирование)».
+
+Как пользоваться:
+
+```bash
+mpv --hwdec=help                                  # в списке должен быть v4l2request
+/opt/mpv-hwaccel/bin/ffmpeg -hide_banner -hwaccels   # v4l2request
+mpv video.mp4                                     # декодирование в железе
+```
+
+* В обычной сессии LXQt/X11 работает `hwdec=v4l2request-copy`: декодирование
+  в железе, кадр копируется в память.
+* В сессии на DRM без X11 — нулевое копирование:
+  `mpv --gpu-context=drm --hwdec=v4l2request`.
+
+Kodi и прочие потребители системного FFmpeg работают как раньше: подмены
+`libavcodec.so.61` в образе нет.
+
+> **Не проверено на устройстве:** реальное декодирование подтвердить без
+> стенда нельзя. В CI проверяется, что бинарники собираются и действительно
+> содержат `v4l2request`.
 
 ---
 
@@ -111,6 +155,9 @@ Workflow `.github/workflows/build-images.yml`:
   `tools/ci/hardware-packages.txt`);
 * для варианта `lxqt` доустанавливает LXQt и Kodi из `deb.debian.org`
   (версии зафиксированы в `tools/ci/desktop-packages.txt`);
+* отдельной задачей на arm64-раннере собирает mpv + FFmpeg с патчем
+  `v4l2request` (`tools/ci/build-mpv-hwaccel.sh`, Dockerfile в
+  `tools/ci/mpv/`) и кладёт их в LXQt-образ как `/opt/mpv-hwaccel`;
 * собирает `.img.gz`, сохраняет его артефактом и выкладывает в GitHub Release;
 * удаляет предыдущие релизы — в репозитории остаётся только свежая сборка;
 * обновляет `sha256sums.txt` в корне репозитория (коммит от `github-actions[bot]`).
@@ -214,7 +261,7 @@ Panfrost, установка на eMMC через `armbian-install`.
 | Что | Состояние |
 |---|---|
 | Widevine / Netflix 4K | **нет** — нужен Android TV с лицензией Google |
-| Аппаратное декодирование | есть на уровне ядра (meson-vdec), но Kodi его не умеет |
+| Аппаратное декодирование | в LXQt-сборке работает через mpv/ffmpeg с патчем `v4l2request`; Kodi его по-прежнему не умеет; на устройстве не проверено |
 | RAM | 2 ГБ — LXQt+Kodi впритык, медиа-сервер без графики комфортнее |
 | Ethernet | нет |
 
@@ -229,6 +276,9 @@ Panfrost, установка на eMMC через `armbian-install`.
 | `tools/build-image.sh` | сборка ext4 + образа + упаковка |
 | `tools/desktop-setup.sh` | настройка LXQt/LightDM/Kodi в rootfs |
 | `tools/hardware-setup.sh` | общие настройки ИК/Bluetooth в rootfs (обе сборки) |
+| `tools/mpv-setup.sh` | установка mpv с HW-декодом (v4l2request) в LXQt-образ |
+| `tools/ci/build-mpv-hwaccel.sh` | сборка mpv+FFmpeg (v4l2request) для arm64 в CI |
+| `tools/ci/mpv/` | Dockerfile и патчи v4l2-request / mpv PR #14690 |
 | `tools/dtb_dump.py` | разбор DTB без внешних зависимостей |
 | `boot/` | `boot.config`, `box-miboxs2.config`, `model_database.conf` (ophub) |
 | `dtb/` | собранный DTB в base64 |
