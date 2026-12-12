@@ -51,6 +51,7 @@ RUN set -eux; \
         --disable-autodetect --enable-zlib --enable-openssl \
         --enable-libdrm --enable-libudev \
         --enable-v4l2_m2m --enable-v4l2-request \
+        --enable-rpath \
         --extra-cflags="-I$PWD/uapi-overlay"; \
     make -j"$(nproc)"; \
     make install; \
