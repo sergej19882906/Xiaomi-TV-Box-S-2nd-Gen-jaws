@@ -41,7 +41,7 @@ RUN set -eux; \
     for p in /patches/ffmpeg/*.patch; do patch -p1 -f < "$p"; done; \
     cp -a /uapi-overlay .; \
     ./configure \
-        --prefix="$PREFIX" --libdir=lib \
+        --prefix="$PREFIX" --pkgconfigdir="$PREFIX/lib/pkgconfig" \
         --disable-static --enable-shared \
         --disable-doc --disable-htmlpages --disable-manpages \
         --disable-podpages --disable-txtpages \
@@ -52,6 +52,9 @@ RUN set -eux; \
         --extra-cflags="-I$PWD/uapi-overlay"; \
     make -j"$(nproc)"; \
     make install; \
+    test -f "$PREFIX/lib/pkgconfig/libavcodec.pc" || \
+        { echo "нет libavcodec.pc в $PREFIX/lib/pkgconfig"; find "$PREFIX" -name "*.pc"; exit 1; }; \
+    PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" pkg-config --modversion libavcodec; \
     rm -rf "/src/ffmpeg-$FFMPEG_VERSION"
 
 # --- mpv 0.41.0 с hwdec v4l2request ----------------------------------------
