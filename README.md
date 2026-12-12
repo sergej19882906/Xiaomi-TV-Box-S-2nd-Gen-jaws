@@ -168,8 +168,8 @@ sudo VARIANT=lxqt   WORKDIR=/tmp/mibox-build bash tools/ci/build-image-ci.sh
 # 1. DTB из официального пакета ophub
 python3 tools/patch_dtb.py meson-sc2-s905x4-ah212.dtb meson-sc2-mibox-s2.dtb \
     '/:model:Xiaomi Mi TV Box S 2nd Gen (MDZ-28-AA)' \
-    '/:compatible:amlogic,ah212 amlogic,sc2 xiaomi,mitv-afkr0' \
-    '/soc/gpu@fe400000:compatible:amlogic,meson-g12a-mali arm,mali-bifrost' \
+    '/:compatible:amlogic,ah212\0amlogic,sc2\0xiaomi,mitv-afkr0' \
+    '/soc/gpu@fe400000:compatible:amlogic,meson-g12a-mali\0arm,mali-bifrost' \
     '/soc/bus@fe000000/video-decoder@320000:compatible:amlogic,sm1-vdec'
 
 # 2. ИК-приёмник и Bluetooth — обязательно для обеих сборок
