@@ -298,7 +298,33 @@ bash "$REPO_ROOT/tools/hardware-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
 if [ "$VARIANT" = "lxqt" ]; then
     log "9a. Настройка десктопа LXQt (desktop-setup.sh)"
     bash "$REPO_ROOT/tools/desktop-setup.sh" "$ROOTFS_DIR" | sed 's/^/   /'
+
+    log "9b. mpv с аппаратным декодированием (V4L2 Request API)"
+    MPV_TARBALL="${MPV_HWACCEL_TARBALL:-}"
+    [ -n "$MPV_TARBALL" ] && [ -f "$MPV_TARBALL" ] || \
+        die "не найден архив с mpv-hwaccel (MPV_HWACCEL_TARBALL=$MPV_TARBALL)"
+    bash "$REPO_ROOT/tools/mpv-setup.sh" "$ROOTFS_DIR" "$MPV_TARBALL" | sed 's/^/   /'
+    verify_mpv_hwaccel "$ROOTFS_DIR"
 fi
+
+# Проверка собранного mpv/ffmpeg прямо в chroot (через qemu-user-static)
+verify_mpv_hwaccel() {
+    local root="$1" out_mpv out_ff rc
+    mount --bind /proc "$root/proc" 2>/dev/null || true
+    mount --bind /sys  "$root/sys"  2>/dev/null || true
+    mount --bind /dev  "$root/dev"  2>/dev/null || true
+    set +e
+    out_mpv=$(chroot "$root" /opt/mpv-hwaccel/bin/mpv --hwdec=help 2>&1)
+    rc=$?
+    out_ff=$(chroot "$root" /opt/mpv-hwaccel/bin/ffmpeg -hide_banner -hwaccels 2>&1)
+    set -e
+    umount "$root/proc" "$root/sys" "$root/dev" 2>/dev/null || true
+    [ "$rc" -eq 0 ] || die "mpv --hwdec=help не отработал (rc=$rc): $out_mpv"
+    echo "$out_mpv" | grep -q 'v4l2request' || die "в mpv нет hwdec v4l2request"
+    echo "$out_ff" | grep -q 'v4l2request' || die "в ffmpeg нет hwaccel v4l2request"
+    info "mpv --hwdec=help: v4l2request на месте"
+    info "ffmpeg -hwaccels: v4l2request на месте"
+}
 
 # ------------------------------------------------------------- 10. сборка образа
 log "10. Сборка образа"

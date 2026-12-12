@@ -48,8 +48,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  mpv-hwaccel:
+    name: "mpv + FFmpeg (v4l2request, arm64)"
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Сборка mpv/FFmpeg с V4L2 Request API
+        run: bash tools/ci/build-mpv-hwaccel.sh
+
+      - name: Сохранить артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpv-hwaccel
+          path: ${{ runner.temp }}/mpv-hwaccel/out/*.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
   build:
     name: "Сборка ${{ matrix.variant }}"
+    needs: mpv-hwaccel
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     strategy:
@@ -89,6 +108,13 @@ jobs:
           echo "OUT_DIR=$best/mibox-build/out" >> "$GITHUB_ENV"
           echo "рабочий каталог: $best/mibox-build"
 
+      - name: Скачать mpv-hwaccel (только LXQt)
+        if: matrix.variant == 'lxqt'
+        uses: actions/download-artifact@v4
+        with:
+          name: mpv-hwaccel
+          path: ${{ runner.temp }}/mpv-hwaccel
+
       - name: Сборка образа
         run: |
           set -e
@@ -98,6 +124,7 @@ jobs:
             OUT_DIR="$OUT_DIR" \
             GITHUB_TOKEN="${{ secrets.GITHUB_TOKEN }}" \
             BASE_IMAGE_URL="${{ inputs.base_image_url }}" \
+            MPV_HWACCEL_TARBALL="$RUNNER_TEMP/mpv-hwaccel/mpv-hwaccel-aarch64.tar.gz" \
             bash tools/ci/build-image-ci.sh
 
       - name: Сохранить артефакт
